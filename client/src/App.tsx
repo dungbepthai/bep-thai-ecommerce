@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
@@ -27,6 +27,24 @@ import CustomerLogin from "./pages/CustomerLogin";
 import CustomerAccount from "./pages/CustomerAccount";
 import StaffLogin from "./pages/staff/StaffLogin";
 import StaffPortal from "./pages/staff/StaffPortal";
+import AdminLogin from "./pages/admin/AdminLogin";
+
+// Guard: kiểm tra cookie bt_admin, nếu chưa đăng nhập redirect về /admin/dang-nhap
+function AdminGuard({ children }: { children: React.ReactNode }) {
+  const [, setLocation] = useLocation();
+  const adminCookie = (() => {
+    try {
+      const c = document.cookie.split('; ').find(r => r.startsWith('bt_admin='));
+      return c ? JSON.parse(decodeURIComponent(c.split('=')[1])) : null;
+    } catch { return null; }
+  })();
+
+  if (!adminCookie) {
+    setLocation('/admin/dang-nhap');
+    return null;
+  }
+  return <>{children}</>;
+}
 
 function Router() {
   return (
@@ -46,16 +64,17 @@ function Router() {
       <Route path="/nhan-vien/portal" component={StaffPortal} />
 
       {/* Admin */}
-      <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
-      <Route path="/admin/san-pham" component={() => <AdminLayout><AdminProducts /></AdminLayout>} />
-      <Route path="/admin/don-hang" component={() => <AdminLayout><AdminOrders /></AdminLayout>} />
-      <Route path="/admin/khach-hang" component={() => <AdminLayout><AdminCustomers /></AdminLayout>} />
-      <Route path="/admin/khuyen-mai" component={() => <AdminLayout><AdminPromotions /></AdminLayout>} />
-      <Route path="/admin/nhan-vien" component={() => <AdminLayout><AdminStaff /></AdminLayout>} />
-      <Route path="/admin/cai-dat" component={() => <AdminLayout><AdminSettings /></AdminLayout>} />
-      <Route path="/admin/danh-muc" component={() => <AdminLayout><AdminCatalog /></AdminLayout>} />
-      <Route path="/admin/danh-gia" component={() => <AdminLayout><AdminReviews /></AdminLayout>} />
-      <Route path="/admin/bai-viet" component={() => <AdminLayout><AdminBlog /></AdminLayout>} />
+      <Route path="/admin/dang-nhap" component={AdminLogin} />
+      <Route path="/admin" component={() => <AdminGuard><AdminLayout><AdminDashboard /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/san-pham" component={() => <AdminGuard><AdminLayout><AdminProducts /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/don-hang" component={() => <AdminGuard><AdminLayout><AdminOrders /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/khach-hang" component={() => <AdminGuard><AdminLayout><AdminCustomers /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/khuyen-mai" component={() => <AdminGuard><AdminLayout><AdminPromotions /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/nhan-vien" component={() => <AdminGuard><AdminLayout><AdminStaff /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/cai-dat" component={() => <AdminGuard><AdminLayout><AdminSettings /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/danh-muc" component={() => <AdminGuard><AdminLayout><AdminCatalog /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/danh-gia" component={() => <AdminGuard><AdminLayout><AdminReviews /></AdminLayout></AdminGuard>} />
+      <Route path="/admin/bai-viet" component={() => <AdminGuard><AdminLayout><AdminBlog /></AdminLayout></AdminGuard>} />
 
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />

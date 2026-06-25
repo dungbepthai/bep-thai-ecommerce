@@ -303,3 +303,15 @@ export const cartItems = mysqlTable("cart_items", {
 });
 
 export type CartItem = typeof cartItems.$inferSelect;
+
+// ─── Admin Accounts (đăng nhập username/password) ────────────────────────────
+export const adminAccounts = mysqlTable("admin_accounts", {
+  id: int("id").autoincrement().primaryKey(),
+  username: varchar("username", { length: 100 }).notNull().unique(),
+  passwordHash: varchar("passwordHash", { length: 255 }).notNull(),
+  fullName: varchar("fullName", { length: 200 }).notNull().default("Admin"),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type AdminAccount = typeof adminAccounts.$inferSelect;

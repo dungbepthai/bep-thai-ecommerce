@@ -23,10 +23,30 @@ const NAV_ITEMS = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { user, loading, isAuthenticated, logout } = useAuth();
 
-  if (loading) {
+  // Đọc cookie bt_admin (đăng nhập username/password)
+  const btAdmin = (() => {
+    try {
+      const c = document.cookie.split('; ').find(r => r.startsWith('bt_admin='));
+      return c ? JSON.parse(decodeURIComponent(c.split('=')[1])) : null;
+    } catch { return null; }
+  })();
+
+  const isAdminLoggedIn = btAdmin?.role === 'admin' || (isAuthenticated && user?.role === 'admin');
+  const adminName = btAdmin?.fullName ?? user?.name ?? 'Admin';
+
+  const handleAdminLogout = () => {
+    if (btAdmin) {
+      document.cookie = 'bt_admin=; path=/; max-age=0';
+      setLocation('/admin/dang-nhap');
+    } else {
+      logout();
+    }
+  };
+
+  if (loading && !btAdmin) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
@@ -34,46 +54,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="bg-white rounded-2xl p-8 text-center max-w-sm w-full shadow-sm">
-          <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <LayoutDashboard className="w-8 h-8 text-primary" />
-          </div>
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Đăng nhập Quản trị</h2>
-          <p className="text-gray-500 text-sm mb-4">Trang quản trị dành riêng cho chủ shop Bếp Thái.</p>
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-left">
-            <p className="text-xs font-semibold text-amber-700 mb-1">📋 Hướng dẫn đăng nhập admin:</p>
-            <ol className="text-xs text-amber-600 space-y-1 list-decimal list-inside">
-              <li>Nhấn nút "Đăng nhập với Manus" bên dưới</li>
-              <li>Đăng nhập bằng tài khoản Manus của chủ shop</li>
-              <li>Hệ thống tự động cấp quyền admin</li>
-            </ol>
-          </div>
-          <Button className="w-full bg-primary text-white" onClick={() => window.location.href = getLoginUrl()}>
-            Đăng nhập với Manus
-          </Button>
-          <Link href="/" className="block mt-3 text-sm text-gray-400 hover:text-primary transition-colors">
-            ← Về trang chủ
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (user?.role !== "admin") {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="bg-white rounded-2xl p-8 text-center max-w-sm w-full shadow-sm">
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Không có quyền truy cập</h2>
-          <p className="text-gray-500 text-sm mb-6">Tài khoản của bạn không có quyền admin.</p>
-          <Link href="/">
-            <Button className="bg-primary text-white">Về trang chủ</Button>
-          </Link>
-        </div>
-      </div>
-    );
+  if (!isAdminLoggedIn) {
+    setLocation('/admin/dang-nhap');
+    return null;
   }
 
   return (
@@ -122,13 +105,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="p-3 border-t border-sidebar-border">
           <div className="flex items-center gap-2 px-2 py-2">
             <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white font-bold text-sm">
-              {user?.name?.charAt(0) ?? "A"}
+              {adminName.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white truncate">{user?.name ?? "Admin"}</p>
-              <p className="text-xs text-gray-400 truncate">{user?.email ?? ""}</p>
+              <p className="text-sm font-medium text-white truncate">{adminName}</p>
+              <p className="text-xs text-gray-400 truncate">{btAdmin ? btAdmin.username : (user?.email ?? '')}</p>
             </div>
-            <button onClick={() => logout()} className="text-gray-400 hover:text-white transition-colors p-1">
+            <button onClick={handleAdminLogout} className="text-gray-400 hover:text-white transition-colors p-1" title="Đăng xuất">
               <LogOut className="w-4 h-4" />
             </button>
           </div>

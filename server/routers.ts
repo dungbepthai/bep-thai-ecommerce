@@ -345,6 +345,56 @@ export const appRouter = router({
       .query(({ input }) => db.getStaffStatsByCode(input.affiliateCode)),
   }),
 
+  // ─── Admin Auth (username + password) ─────────────────────────────────────
+  adminAuth: router({
+    login: publicProcedure
+      .input(z.object({ username: z.string().min(1), password: z.string().min(1) }))
+      .mutation(async ({ input, ctx }) => {
+        const adminRow = await db.getAdminByUsername(input.username);
+        if (!adminRow || !adminRow.isActive) throw new TRPCError({ code: "UNAUTHORIZED", message: "Tên đăng nhập hoặc mật khẩu không đúng" });
+        const valid = await bcrypt.compare(input.password, adminRow.passwordHash);
+        if (!valid) throw new TRPCError({ code: "UNAUTHORIZED", message: "Tên đăng nhập hoặc mật khẩu không đúng" });
+        const payload = { id: adminRow.id, username: adminRow.username, fullName: adminRow.fullName, role: "admin" as const };
+        ctx.res.cookie("bt_admin", JSON.stringify(payload), {
+          httpOnly: false,
+          maxAge: 60 * 60 * 24 * 7,
+          sameSite: "lax",
+          path: "/",
+        });
+        return { success: true, admin: payload };
+      }),
+
+    logout: publicProcedure.mutation(({ ctx }) => {
+      ctx.res.clearCookie("bt_admin", { path: "/" });
+      return { success: true };
+    }),
+
+    me: publicProcedure.query(({ ctx }) => {
+      const cookie = ctx.req.cookies?.["bt_admin"];
+      if (!cookie) return null;
+      try { return JSON.parse(cookie); } catch { return null; }
+    }),
+
+    // Admin quản lý tài khoản admin khác
+    list: adminProcedure.query(() => db.listAdminAccounts()),
+
+    create: adminProcedure
+      .input(z.object({ username: z.string().min(3), password: z.string().min(6), fullName: z.string().min(1) }))
+      .mutation(async ({ input }) => {
+        const hash = await bcrypt.hash(input.password, 12);
+        await db.createAdminAccount({ username: input.username, passwordHash: hash, fullName: input.fullName });
+        return { success: true };
+      }),
+
+    changePassword: adminProcedure
+      .input(z.object({ id: z.number(), newPassword: z.string().min(6) }))
+      .mutation(async ({ input }) => {
+        const hash = await bcrypt.hash(input.newPassword, 12);
+        await db.updateAdminPassword(input.id, hash);
+        return { success: true };
+      }),
+  }),
+
   // ─── Customer Auth ─────────────────────────────────────────────────────────
   customerAuth: router({
     // Đăng ký / đăng nhập bằng số điện thoại + họ tên

@@ -6,7 +6,7 @@ import {
   brands, categories, tags,
   customers, orders, orderItems,
   vouchers, flashSales, staff,
-  posts, pixelSettings, sheetsSyncConfig, cartItems,
+  posts, pixelSettings, sheetsSyncConfig, cartItems, adminAccounts,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -612,4 +612,30 @@ export async function getStaffByUsername(username: string) {
     .where(eq(staff.username, username))
     .limit(1);
   return result[0] ?? null;
+}
+
+// ─── Admin Accounts ───────────────────────────────────────────────────────────
+export async function getAdminByUsername(username: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(adminAccounts).where(eq(adminAccounts.username, username)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function createAdminAccount(data: { username: string; passwordHash: string; fullName?: string }) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(adminAccounts).values({ username: data.username, passwordHash: data.passwordHash, fullName: data.fullName ?? "Admin" });
+}
+
+export async function updateAdminPassword(id: number, passwordHash: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(adminAccounts).set({ passwordHash }).where(eq(adminAccounts.id, id));
+}
+
+export async function listAdminAccounts() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ id: adminAccounts.id, username: adminAccounts.username, fullName: adminAccounts.fullName, isActive: adminAccounts.isActive, createdAt: adminAccounts.createdAt }).from(adminAccounts).orderBy(adminAccounts.createdAt);
 }
