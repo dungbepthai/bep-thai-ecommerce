@@ -535,3 +535,10 @@ export async function getStaffStatsByCode(affiliateCode: string) {
     pendingOrders: allOrders.filter(o => ['pending','confirmed','processing','shipping'].includes(o.orderStatus)).length,
   };
 }
+
+export async function getPostBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(posts).where(eq(posts.slug, slug)).limit(1);
+  return result[0] ?? null;
+}

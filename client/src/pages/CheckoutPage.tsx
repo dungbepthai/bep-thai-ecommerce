@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ChevronLeft, CreditCard, Smartphone, Building2, Wallet, Package } from "lucide-react";
 import StorefrontHeader from "@/components/StorefrontHeader";
+import Footer from "@/components/Footer";
 
 type PaymentMethod = "vnpay" | "momo" | "credit_card" | "installment" | "cod";
 
@@ -186,6 +187,7 @@ export default function CheckoutPage() {
           </div>
         </div>
 
+        <Footer />
         <div className="h-20" />
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 px-4 py-3">
           <div className="container">

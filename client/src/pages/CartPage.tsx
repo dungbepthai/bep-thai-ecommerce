@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { ShoppingCart, Trash2, ChevronLeft, Tag, Plus, Minus } from "lucide-react";
 import StorefrontHeader from "@/components/StorefrontHeader";
+import Footer from "@/components/Footer";
 
 export default function CartPage() {
   const [, navigate] = useLocation();
@@ -172,6 +173,7 @@ export default function CartPage() {
         </div>
       </div>
 
+      <Footer />
       <div className="h-20" />
       <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 px-4 py-3">
         <div className="container">

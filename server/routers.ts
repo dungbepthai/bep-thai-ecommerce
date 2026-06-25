@@ -391,6 +391,9 @@ export const appRouter = router({
     adminList: adminProcedure
       .input(z.object({ limit: z.number().optional(), offset: z.number().optional() }).optional())
       .query(({ input }) => db.getPosts({ ...input })),
+    bySlug: publicProcedure
+      .input(z.object({ slug: z.string() }))
+      .query(({ input }) => db.getPostBySlug(input.slug)),
   }),
 
   // ─── Reviews ───────────────────────────────────────────────────────────────

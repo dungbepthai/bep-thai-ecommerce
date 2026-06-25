@@ -13,6 +13,7 @@ import {
 import StorefrontHeader from "@/components/StorefrontHeader";
 import FlashSaleBanner from "@/components/FlashSaleBanner";
 import ProductCard from "@/components/ProductCard";
+import Footer from "@/components/Footer";
 
 type SortTab = "featured" | "bestseller" | "newest" | "price_asc" | "price_desc";
 
@@ -203,13 +204,7 @@ export default function Home() {
       </div>
 
       {/* Footer */}
-      <div className="bg-white border-t border-gray-100 mt-4 py-6">
-        <div className="container text-center text-xs text-gray-400 space-y-1">
-          <p className="font-medium text-gray-600">Bếp Thái - Thiết Bị Bếp Cao Cấp</p>
-          <p>📍 Thái Nguyên | 📞 0966.388.746</p>
-          <p>Chuyên cung cấp thiết bị bếp chính hãng, bảo hành tận nơi</p>
-        </div>
-      </div>
+      <Footer />
 
       {/* Bottom Nav */}
       <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 safe-area-bottom">

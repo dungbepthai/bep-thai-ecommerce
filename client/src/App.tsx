@@ -10,6 +10,7 @@ import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrderSuccess from "./pages/OrderSuccess";
 import OrderLookup from "./pages/OrderLookup";
+import PostPage from "./pages/PostPage";
 import ProductsPage from "./pages/ProductsPage";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -40,6 +41,7 @@ function Router() {
       <Route path="/tra-cuu-don-hang" component={OrderLookup} />
       <Route path="/dang-nhap" component={CustomerLogin} />
       <Route path="/tai-khoan" component={CustomerAccount} />
+      <Route path="/bai-viet/:slug" component={PostPage} />
       <Route path="/nhan-vien/dang-nhap" component={StaffLogin} />
       <Route path="/nhan-vien/portal" component={StaffPortal} />
 

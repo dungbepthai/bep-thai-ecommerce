@@ -11,6 +11,7 @@ import {
   MessageCircle, Home
 } from "lucide-react";
 import StorefrontHeader from "@/components/StorefrontHeader";
+import Footer from "@/components/Footer";
 
 export default function ProductDetail() {
   const { slug } = useParams<{ slug: string }>();
@@ -522,6 +523,7 @@ export default function ProductDetail() {
             </Button>
           </div>
         </div>
+        <Footer />
       </div>
     </div>
   );
