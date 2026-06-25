@@ -105,10 +105,6 @@ export default function CheckoutPage() {
                 <input className={inputClass} placeholder="0966388746" type="tel" value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} required />
               </div>
               <div>
-                <label className="text-xs text-gray-500 mb-1 block">Email</label>
-                <input className={inputClass} placeholder="email@example.com" type="email" value={form.customerEmail} onChange={(e) => setForm({ ...form, customerEmail: e.target.value })} />
-              </div>
-              <div>
                 <label className="text-xs text-gray-500 mb-1 block">Địa chỉ giao hàng *</label>
                 <input className={inputClass} placeholder="Số nhà, tên đường, phường/xã" value={form.shippingAddress} onChange={(e) => setForm({ ...form, shippingAddress: e.target.value })} required />
               </div>
