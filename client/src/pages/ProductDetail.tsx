@@ -48,7 +48,7 @@ export default function ProductDetail() {
       for (const { key, ref } of sections) {
         if (ref.current) {
           const top = ref.current.getBoundingClientRect().top;
-          if (top <= 60) {
+          if (top <= 100) {
             setActiveTab(key);
             break;
           }
@@ -62,7 +62,7 @@ export default function ProductDetail() {
   const scrollTo = (ref: React.RefObject<HTMLDivElement | null>, key: typeof activeTab) => {
     setActiveTab(key);
     if (ref.current) {
-      const y = ref.current.getBoundingClientRect().top + window.scrollY - 52;
+      const y = ref.current.getBoundingClientRect().top + window.scrollY - 96;
       window.scrollTo({ top: y, behavior: "smooth" });
     }
   };
@@ -296,7 +296,7 @@ export default function ProductDetail() {
         </div>
 
         {/* ── Sticky Tab Bar ── */}
-        <div className="sticky top-0 z-40 bg-white border-b border-gray-100 shadow-sm mt-2">
+        <div className="sticky top-12 z-40 bg-white border-b border-gray-100 shadow-sm mt-2">
           <div className="flex max-w-lg mx-auto">
             {[
               { key: "overview" as const, label: "Tổng quan", ref: overviewRef },
