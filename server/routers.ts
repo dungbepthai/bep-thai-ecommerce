@@ -1,28 +1,342 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import * as db from "./db";
+import { notifyOwner } from "./_core/notification";
+
+// Admin guard
+const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Chỉ admin mới có quyền truy cập" });
+  return next({ ctx });
+});
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
+
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    me: publicProcedure.query((opts) => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  // ─── Products ───────────────────────────────────────────────────────────────
+  products: router({
+    list: publicProcedure
+      .input(z.object({
+        categoryId: z.number().optional(),
+        brandId: z.number().optional(),
+        search: z.string().optional(),
+        sort: z.enum(["featured", "bestseller", "newest", "price_asc", "price_desc"]).optional(),
+        limit: z.number().min(1).max(100).optional(),
+        offset: z.number().optional(),
+      }).optional())
+      .query(({ input }) => db.getProducts({ ...input, isActive: true })),
+
+    bySlug: publicProcedure
+      .input(z.object({ slug: z.string() }))
+      .query(async ({ input }) => {
+        const product = await db.getProductBySlug(input.slug);
+        if (!product) throw new TRPCError({ code: "NOT_FOUND" });
+        const [images, reviews] = await Promise.all([
+          db.getProductImages(product.id),
+          db.getProductReviews(product.id),
+        ]);
+        return { product, images, reviews };
+      }),
+
+    byId: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const product = await db.getProductById(input.id);
+        if (!product) throw new TRPCError({ code: "NOT_FOUND" });
+        const [images, reviews] = await Promise.all([
+          db.getProductImages(product.id),
+          db.getProductReviews(product.id),
+        ]);
+        return { product, images, reviews };
+      }),
+
+    // Admin CRUD
+    adminList: adminProcedure
+      .input(z.object({
+        search: z.string().optional(),
+        categoryId: z.number().optional(),
+        brandId: z.number().optional(),
+        limit: z.number().optional(),
+        offset: z.number().optional(),
+      }).optional())
+      .query(({ input }) => db.getProducts({ ...input })),
+
+    create: adminProcedure
+      .input(z.object({
+        name: z.string().min(1),
+        slug: z.string().min(1),
+        sku: z.string().optional(),
+        brandId: z.number().optional(),
+        categoryId: z.number().optional(),
+        shortDescription: z.string().optional(),
+        description: z.string().optional(),
+        price: z.number().positive(),
+        originalPrice: z.number().optional(),
+        costPrice: z.number().optional(),
+        stock: z.number().default(0),
+        isActive: z.boolean().default(true),
+        isFeatured: z.boolean().default(false),
+        isNew: z.boolean().default(false),
+        attributes: z.record(z.string(), z.string()).optional(),
+      }))
+      .mutation(({ input }) => db.createProduct(input)),
+
+    update: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().optional(),
+        slug: z.string().optional(),
+        price: z.number().optional(),
+        originalPrice: z.number().optional(),
+        stock: z.number().optional(),
+        isActive: z.boolean().optional(),
+        isFeatured: z.boolean().optional(),
+        isNew: z.boolean().optional(),
+        shortDescription: z.string().optional(),
+        description: z.string().optional(),
+        categoryId: z.number().optional(),
+        brandId: z.number().optional(),
+        attributes: z.record(z.string(), z.string()).optional(),
+      }))
+      .mutation(({ input: { id, ...data } }) => db.updateProduct(id, data)),
+
+    delete: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(({ input }) => db.deleteProduct(input.id)),
+  }),
+
+  // ─── Brands & Categories ────────────────────────────────────────────────────
+  brands: router({
+    list: publicProcedure.query(() => db.getBrands()),
+    create: adminProcedure
+      .input(z.object({ name: z.string(), slug: z.string(), description: z.string().optional() }))
+      .mutation(({ input }) => db.createBrand(input)),
+  }),
+
+  categories: router({
+    list: publicProcedure.query(() => db.getCategories()),
+    create: adminProcedure
+      .input(z.object({ name: z.string(), slug: z.string(), description: z.string().optional(), sortOrder: z.number().optional() }))
+      .mutation(({ input }) => db.createCategory(input)),
+  }),
+
+  // ─── Cart ───────────────────────────────────────────────────────────────────
+  cart: router({
+    get: publicProcedure
+      .input(z.object({ sessionId: z.string() }))
+      .query(async ({ input }) => {
+        const items = await db.getCartItems(input.sessionId);
+        const productIds = items.map((i) => i.productId);
+        if (productIds.length === 0) return [];
+        const productList = await Promise.all(productIds.map((id) => db.getProductById(id)));
+        const productMap = Object.fromEntries(productList.filter(Boolean).map((p) => [p!.id, p!]));
+        const imageMap: Record<number, string> = {};
+        for (const id of productIds) {
+          const imgs = await db.getProductImages(id);
+          if (imgs[0]) imageMap[id] = imgs[0].url;
+        }
+        return items.map((item) => ({
+          ...item,
+          product: productMap[item.productId],
+          image: imageMap[item.productId],
+        }));
+      }),
+
+    upsert: publicProcedure
+      .input(z.object({ sessionId: z.string(), productId: z.number(), quantity: z.number().min(0) }))
+      .mutation(async ({ input }) => {
+        if (input.quantity === 0) {
+          return db.removeCartItem(input.sessionId, input.productId);
+        }
+        return db.upsertCartItem(input.sessionId, input.productId, input.quantity);
+      }),
+
+    remove: publicProcedure
+      .input(z.object({ sessionId: z.string(), productId: z.number() }))
+      .mutation(({ input }) => db.removeCartItem(input.sessionId, input.productId)),
+
+    clear: publicProcedure
+      .input(z.object({ sessionId: z.string() }))
+      .mutation(({ input }) => db.clearCart(input.sessionId)),
+  }),
+
+  // ─── Vouchers ───────────────────────────────────────────────────────────────
+  vouchers: router({
+    check: publicProcedure
+      .input(z.object({ code: z.string() }))
+      .query(({ input }) => db.getVoucherByCode(input.code)),
+
+    adminList: adminProcedure.query(() => db.getVouchers()),
+
+    create: adminProcedure
+      .input(z.object({
+        code: z.string(),
+        type: z.enum(["discount_percent", "discount_amount", "free_shipping"]),
+        value: z.number(),
+        minOrderAmount: z.number().optional(),
+        maxDiscount: z.number().optional(),
+        usageLimit: z.number().optional(),
+        description: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const d = await db.getDb();
+        if (!d) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        const { vouchers: vouchersTable } = await import("../drizzle/schema.js");
+        return d.insert(vouchersTable).values(input as any);
+      }),
+  }),
+
+  // ─── Flash Sales ────────────────────────────────────────────────────────────
+  flashSales: router({
+    active: publicProcedure.query(() => db.getActiveFlashSales()),
+    adminList: adminProcedure.query(() => db.getFlashSales()),
+  }),
+
+  // ─── Orders ─────────────────────────────────────────────────────────────────
+  orders: router({
+    create: publicProcedure
+      .input(z.object({
+        customerName: z.string().min(1),
+        customerPhone: z.string().min(10),
+        customerEmail: z.string().email().optional(),
+        shippingAddress: z.string().min(1),
+        shippingCity: z.string().optional(),
+        shippingDistrict: z.string().optional(),
+        shippingWard: z.string().optional(),
+        subtotal: z.number().positive(),
+        shippingFee: z.number().default(0),
+        discount: z.number().default(0),
+        total: z.number().positive(),
+        voucherCode: z.string().optional(),
+        paymentMethod: z.enum(["vnpay", "momo", "credit_card", "installment", "cod"]),
+        source: z.string().optional(),
+        affiliateCode: z.string().optional(),
+        notes: z.string().optional(),
+        items: z.array(z.object({
+          productId: z.number(),
+          productName: z.string(),
+          productImage: z.string().optional(),
+          quantity: z.number().positive(),
+          price: z.number().positive(),
+          originalPrice: z.number().optional(),
+        })),
+      }))
+      .mutation(async ({ input }) => {
+        const { items, ...orderData } = input;
+        const order = await db.createOrder(orderData, items);
+        // Notify owner
+        await notifyOwner({
+          title: `🛒 Đơn hàng mới: ${order?.orderCode}`,
+          content: `Khách hàng: ${orderData.customerName} (${orderData.customerPhone})\nTổng tiền: ${orderData.total.toLocaleString("vi-VN")}đ\nPhương thức: ${orderData.paymentMethod.toUpperCase()}`,
+        }).catch(() => {});
+        return order;
+      }),
+
+    byCode: publicProcedure
+      .input(z.object({ code: z.string() }))
+      .query(async ({ input }) => {
+        const order = await db.getOrderByCode(input.code);
+        if (!order) throw new TRPCError({ code: "NOT_FOUND" });
+        const items = await db.getOrderItems(order.id);
+        return { order, items };
+      }),
+
+    adminList: adminProcedure
+      .input(z.object({
+        status: z.string().optional(),
+        search: z.string().optional(),
+        limit: z.number().optional(),
+        offset: z.number().optional(),
+      }).optional())
+      .query(({ input }) => db.getOrders(input ?? {})),
+
+    updateStatus: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        status: z.enum(["pending", "confirmed", "processing", "shipping", "delivered", "cancelled", "returned"]),
+        paymentStatus: z.enum(["pending", "paid", "failed", "refunded"]).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await db.updateOrderStatus(input.id, input.status, input.paymentStatus);
+        const order = await db.getOrderById(input.id);
+        await notifyOwner({
+          title: `📦 Đơn hàng ${order?.orderCode} cập nhật trạng thái`,
+          content: `Trạng thái mới: ${input.status}`,
+        }).catch(() => {});
+        return { success: true };
+      }),
+  }),
+
+  // ─── Customers ──────────────────────────────────────────────────────────────
+  customers: router({
+    adminList: adminProcedure
+      .input(z.object({ search: z.string().optional(), limit: z.number().optional(), offset: z.number().optional() }).optional())
+      .query(({ input }) => db.getCustomers(input ?? {})),
+
+    byId: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .query(({ input }) => db.getCustomerById(input.id)),
+  }),
+
+  // ─── Staff ──────────────────────────────────────────────────────────────────
+  staff: router({
+    list: adminProcedure.query(() => db.getStaff()),
+    checkAffiliate: publicProcedure
+      .input(z.object({ code: z.string() }))
+      .query(({ input }) => db.getStaffByAffiliateCode(input.code)),
+  }),
+
+  // ─── Dashboard ──────────────────────────────────────────────────────────────
+  dashboard: router({
+    stats: adminProcedure.query(() => db.getDashboardStats()),
+  }),
+
+  // ─── Posts ──────────────────────────────────────────────────────────────────
+  posts: router({
+    list: publicProcedure
+      .input(z.object({ limit: z.number().optional(), offset: z.number().optional() }).optional())
+      .query(({ input }) => db.getPosts({ published: true, ...input })),
+    adminList: adminProcedure
+      .input(z.object({ limit: z.number().optional(), offset: z.number().optional() }).optional())
+      .query(({ input }) => db.getPosts({ ...input })),
+  }),
+
+  // ─── Settings ───────────────────────────────────────────────────────────────
+  settings: router({
+    getPixels: adminProcedure.query(() => db.getPixelSettings()),
+    updatePixel: adminProcedure
+      .input(z.object({
+        platform: z.enum(["tiktok", "facebook", "google_ads"]),
+        pixelId: z.string().optional(),
+        accessToken: z.string().optional(),
+        isActive: z.boolean().optional(),
+      }))
+      .mutation(({ input: { platform, ...data } }) => db.updatePixelSetting(platform, data)),
+
+    getSheetsSync: adminProcedure.query(() => db.getSheetsSyncConfig()),
+    updateSheetsSync: adminProcedure
+      .input(z.object({
+        sheetId: z.string().optional(),
+        serviceAccountJson: z.string().optional(),
+        syncOrders: z.boolean().optional(),
+        syncCustomers: z.boolean().optional(),
+        syncProducts: z.boolean().optional(),
+        isActive: z.boolean().optional(),
+      }))
+      .mutation(({ input }) => db.updateSheetsSyncConfig(input)),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

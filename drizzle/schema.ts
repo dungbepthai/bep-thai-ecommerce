@@ -1,17 +1,19 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+  decimal,
+  boolean,
+  json,
+  bigint,
+} from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
+// ─── Users ────────────────────────────────────────────────────────────────────
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +27,276 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+// ─── Brands ───────────────────────────────────────────────────────────────────
+export const brands = mysqlTable("brands", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  logo: text("logo"),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Brand = typeof brands.$inferSelect;
+
+// ─── Categories ───────────────────────────────────────────────────────────────
+export const categories = mysqlTable("categories", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  parentId: int("parentId"),
+  image: text("image"),
+  description: text("description"),
+  sortOrder: int("sortOrder").default(0),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Category = typeof categories.$inferSelect;
+
+// ─── Tags ─────────────────────────────────────────────────────────────────────
+export const tags = mysqlTable("tags", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 100 }).notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Tag = typeof tags.$inferSelect;
+
+// ─── Products ─────────────────────────────────────────────────────────────────
+export const products = mysqlTable("products", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 500 }).notNull(),
+  slug: varchar("slug", { length: 500 }).notNull().unique(),
+  sku: varchar("sku", { length: 100 }),
+  brandId: int("brandId"),
+  categoryId: int("categoryId"),
+  shortDescription: text("shortDescription"),
+  description: text("description"),
+  price: decimal("price", { precision: 15, scale: 0 }).notNull(),
+  originalPrice: decimal("originalPrice", { precision: 15, scale: 0 }),
+  costPrice: decimal("costPrice", { precision: 15, scale: 0 }),
+  stock: int("stock").default(0).notNull(),
+  soldCount: int("soldCount").default(0).notNull(),
+  rating: decimal("rating", { precision: 3, scale: 1 }).default("0.0"),
+  reviewCount: int("reviewCount").default(0).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  isFeatured: boolean("isFeatured").default(false).notNull(),
+  isNew: boolean("isNew").default(false).notNull(),
+  weight: decimal("weight", { precision: 8, scale: 2 }),
+  metaTitle: varchar("metaTitle", { length: 255 }),
+  metaDescription: text("metaDescription"),
+  tags: json("tags").$type<string[]>().default([]),
+  attributes: json("attributes").$type<Record<string, string>>().default({}),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Product = typeof products.$inferSelect;
+export type InsertProduct = typeof products.$inferInsert;
+
+// ─── Product Images ───────────────────────────────────────────────────────────
+export const productImages = mysqlTable("product_images", {
+  id: int("id").autoincrement().primaryKey(),
+  productId: int("productId").notNull(),
+  url: text("url").notNull(),
+  altText: varchar("altText", { length: 255 }),
+  sortOrder: int("sortOrder").default(0),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ProductImage = typeof productImages.$inferSelect;
+
+// ─── Product Reviews ──────────────────────────────────────────────────────────
+export const productReviews = mysqlTable("product_reviews", {
+  id: int("id").autoincrement().primaryKey(),
+  productId: int("productId").notNull(),
+  customerId: int("customerId"),
+  customerName: varchar("customerName", { length: 255 }).notNull(),
+  rating: int("rating").notNull(),
+  comment: text("comment"),
+  images: json("images").$type<string[]>().default([]),
+  isVerified: boolean("isVerified").default(false),
+  isApproved: boolean("isApproved").default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ProductReview = typeof productReviews.$inferSelect;
+
+// ─── Customers ────────────────────────────────────────────────────────────────
+export const customers = mysqlTable("customers", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 20 }),
+  email: varchar("email", { length: 320 }),
+  address: text("address"),
+  city: varchar("city", { length: 100 }),
+  district: varchar("district", { length: 100 }),
+  ward: varchar("ward", { length: 100 }),
+  totalOrders: int("totalOrders").default(0).notNull(),
+  totalSpent: decimal("totalSpent", { precision: 15, scale: 0 }).default("0"),
+  source: varchar("source", { length: 100 }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Customer = typeof customers.$inferSelect;
+export type InsertCustomer = typeof customers.$inferInsert;
+
+// ─── Vouchers ─────────────────────────────────────────────────────────────────
+export const vouchers = mysqlTable("vouchers", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 50 }).notNull().unique(),
+  type: mysqlEnum("type", ["discount_percent", "discount_amount", "free_shipping"]).notNull(),
+  value: decimal("value", { precision: 10, scale: 0 }).notNull(),
+  minOrderAmount: decimal("minOrderAmount", { precision: 15, scale: 0 }).default("0"),
+  maxDiscount: decimal("maxDiscount", { precision: 15, scale: 0 }),
+  usageLimit: int("usageLimit"),
+  usedCount: int("usedCount").default(0).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  startDate: timestamp("startDate"),
+  endDate: timestamp("endDate"),
+  description: text("description"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Voucher = typeof vouchers.$inferSelect;
+
+// ─── Flash Sales ──────────────────────────────────────────────────────────────
+export const flashSales = mysqlTable("flash_sales", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  type: mysqlEnum("type", ["flash_sale", "mega_sale"]).default("flash_sale").notNull(),
+  discountPercent: int("discountPercent").notNull(),
+  startDate: timestamp("startDate").notNull(),
+  endDate: timestamp("endDate").notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  productIds: json("productIds").$type<number[]>().default([]),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type FlashSale = typeof flashSales.$inferSelect;
+
+// ─── Orders ───────────────────────────────────────────────────────────────────
+export const orders = mysqlTable("orders", {
+  id: int("id").autoincrement().primaryKey(),
+  orderCode: varchar("orderCode", { length: 50 }).notNull().unique(),
+  customerId: int("customerId"),
+  customerName: varchar("customerName", { length: 255 }).notNull(),
+  customerPhone: varchar("customerPhone", { length: 20 }).notNull(),
+  customerEmail: varchar("customerEmail", { length: 320 }),
+  shippingAddress: text("shippingAddress").notNull(),
+  shippingCity: varchar("shippingCity", { length: 100 }),
+  shippingDistrict: varchar("shippingDistrict", { length: 100 }),
+  shippingWard: varchar("shippingWard", { length: 100 }),
+  subtotal: decimal("subtotal", { precision: 15, scale: 0 }).notNull(),
+  shippingFee: decimal("shippingFee", { precision: 10, scale: 0 }).default("0"),
+  discount: decimal("discount", { precision: 15, scale: 0 }).default("0"),
+  total: decimal("total", { precision: 15, scale: 0 }).notNull(),
+  voucherCode: varchar("voucherCode", { length: 50 }),
+  paymentMethod: mysqlEnum("paymentMethod", ["vnpay", "momo", "credit_card", "installment", "cod"]).default("cod").notNull(),
+  paymentStatus: mysqlEnum("paymentStatus", ["pending", "paid", "failed", "refunded"]).default("pending").notNull(),
+  orderStatus: mysqlEnum("orderStatus", ["pending", "confirmed", "processing", "shipping", "delivered", "cancelled", "returned"]).default("pending").notNull(),
+  source: varchar("source", { length: 100 }).default("website"),
+  staffId: int("staffId"),
+  affiliateCode: varchar("affiliateCode", { length: 50 }),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Order = typeof orders.$inferSelect;
+export type InsertOrder = typeof orders.$inferInsert;
+
+// ─── Order Items ──────────────────────────────────────────────────────────────
+export const orderItems = mysqlTable("order_items", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: int("orderId").notNull(),
+  productId: int("productId").notNull(),
+  productName: varchar("productName", { length: 500 }).notNull(),
+  productImage: text("productImage"),
+  quantity: int("quantity").notNull(),
+  price: decimal("price", { precision: 15, scale: 0 }).notNull(),
+  originalPrice: decimal("originalPrice", { precision: 15, scale: 0 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type OrderItem = typeof orderItems.$inferSelect;
+
+// ─── Staff / Affiliates ───────────────────────────────────────────────────────
+export const staff = mysqlTable("staff", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 20 }),
+  email: varchar("email", { length: 320 }),
+  affiliateCode: varchar("affiliateCode", { length: 50 }).notNull().unique(),
+  totalOrders: int("totalOrders").default(0).notNull(),
+  totalRevenue: decimal("totalRevenue", { precision: 15, scale: 0 }).default("0"),
+  commission: decimal("commission", { precision: 5, scale: 2 }).default("5.00"),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Staff = typeof staff.$inferSelect;
+
+// ─── Blog Posts ───────────────────────────────────────────────────────────────
+export const posts = mysqlTable("posts", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 500 }).notNull(),
+  slug: varchar("slug", { length: 500 }).notNull().unique(),
+  excerpt: text("excerpt"),
+  content: text("content"),
+  thumbnail: text("thumbnail"),
+  authorId: int("authorId"),
+  isPublished: boolean("isPublished").default(false),
+  metaTitle: varchar("metaTitle", { length: 255 }),
+  metaDescription: text("metaDescription"),
+  publishedAt: timestamp("publishedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Post = typeof posts.$inferSelect;
+
+// ─── Pixel Settings ───────────────────────────────────────────────────────────
+export const pixelSettings = mysqlTable("pixel_settings", {
+  id: int("id").autoincrement().primaryKey(),
+  platform: mysqlEnum("platform", ["tiktok", "facebook", "google_ads"]).notNull().unique(),
+  pixelId: varchar("pixelId", { length: 255 }),
+  accessToken: text("accessToken"),
+  isActive: boolean("isActive").default(false).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type PixelSetting = typeof pixelSettings.$inferSelect;
+
+// ─── Google Sheets Sync ───────────────────────────────────────────────────────
+export const sheetsSyncConfig = mysqlTable("sheets_sync_config", {
+  id: int("id").autoincrement().primaryKey(),
+  sheetId: varchar("sheetId", { length: 255 }),
+  serviceAccountJson: text("serviceAccountJson"),
+  syncOrders: boolean("syncOrders").default(true),
+  syncCustomers: boolean("syncCustomers").default(true),
+  syncProducts: boolean("syncProducts").default(true),
+  lastSyncAt: timestamp("lastSyncAt"),
+  isActive: boolean("isActive").default(false),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type SheetsSyncConfig = typeof sheetsSyncConfig.$inferSelect;
+
+// ─── Cart (session-based, stored server-side) ─────────────────────────────────
+export const cartItems = mysqlTable("cart_items", {
+  id: int("id").autoincrement().primaryKey(),
+  sessionId: varchar("sessionId", { length: 128 }).notNull(),
+  productId: int("productId").notNull(),
+  quantity: int("quantity").notNull().default(1),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type CartItem = typeof cartItems.$inferSelect;

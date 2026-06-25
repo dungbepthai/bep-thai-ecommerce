@@ -5,33 +5,52 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import ProductDetail from "./pages/ProductDetail";
+import CartPage from "./pages/CartPage";
+import CheckoutPage from "./pages/CheckoutPage";
+import OrderSuccess from "./pages/OrderSuccess";
+import ProductsPage from "./pages/ProductsPage";
+import AdminLayout from "./pages/admin/AdminLayout";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminProducts from "./pages/admin/AdminProducts";
+import AdminOrders from "./pages/admin/AdminOrders";
+import AdminCustomers from "./pages/admin/AdminCustomers";
+import AdminPromotions from "./pages/admin/AdminPromotions";
+import AdminStaff from "./pages/admin/AdminStaff";
+import AdminSettings from "./pages/admin/AdminSettings";
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
+      {/* Storefront */}
+      <Route path="/" component={Home} />
+      <Route path="/san-pham" component={ProductsPage} />
+      <Route path="/san-pham/:slug" component={ProductDetail} />
+      <Route path="/gio-hang" component={CartPage} />
+      <Route path="/thanh-toan" component={CheckoutPage} />
+      <Route path="/dat-hang-thanh-cong/:code" component={OrderSuccess} />
+
+      {/* Admin */}
+      <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
+      <Route path="/admin/san-pham" component={() => <AdminLayout><AdminProducts /></AdminLayout>} />
+      <Route path="/admin/don-hang" component={() => <AdminLayout><AdminOrders /></AdminLayout>} />
+      <Route path="/admin/khach-hang" component={() => <AdminLayout><AdminCustomers /></AdminLayout>} />
+      <Route path="/admin/khuyen-mai" component={() => <AdminLayout><AdminPromotions /></AdminLayout>} />
+      <Route path="/admin/nhan-vien" component={() => <AdminLayout><AdminStaff /></AdminLayout>} />
+      <Route path="/admin/cai-dat" component={() => <AdminLayout><AdminSettings /></AdminLayout>} />
+
+      <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
-
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
-          <Toaster />
+          <Toaster position="top-center" richColors />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

@@ -1,11 +1,17 @@
-import { eq } from "drizzle-orm";
+import { eq, desc, asc, like, and, inArray, sql, gte, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
-import { ENV } from './_core/env';
+import {
+  InsertUser, users,
+  products, productImages, productReviews,
+  brands, categories, tags,
+  customers, orders, orderItems,
+  vouchers, flashSales, staff,
+  posts, pixelSettings, sheetsSyncConfig, cartItems,
+} from "../drizzle/schema";
+import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -18,36 +24,22 @@ export async function getDb() {
   return _db;
 }
 
+// ─── Users ────────────────────────────────────────────────────────────────────
 export async function upsertUser(user: InsertUser): Promise<void> {
-  if (!user.openId) {
-    throw new Error("User openId is required for upsert");
-  }
-
+  if (!user.openId) throw new Error("User openId is required for upsert");
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot upsert user: database not available");
-    return;
-  }
-
+  if (!db) return;
   try {
-    const values: InsertUser = {
-      openId: user.openId,
-    };
+    const values: InsertUser = { openId: user.openId };
     const updateSet: Record<string, unknown> = {};
-
     const textFields = ["name", "email", "loginMethod"] as const;
-    type TextField = (typeof textFields)[number];
-
-    const assignNullable = (field: TextField) => {
+    textFields.forEach((field) => {
       const value = user[field];
       if (value === undefined) return;
       const normalized = value ?? null;
       values[field] = normalized;
       updateSet[field] = normalized;
-    };
-
-    textFields.forEach(assignNullable);
-
+    });
     if (user.lastSignedIn !== undefined) {
       values.lastSignedIn = user.lastSignedIn;
       updateSet.lastSignedIn = user.lastSignedIn;
@@ -56,21 +48,12 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values.role = user.role;
       updateSet.role = user.role;
     } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
+      values.role = "admin";
+      updateSet.role = "admin";
     }
-
-    if (!values.lastSignedIn) {
-      values.lastSignedIn = new Date();
-    }
-
-    if (Object.keys(updateSet).length === 0) {
-      updateSet.lastSignedIn = new Date();
-    }
-
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
-      set: updateSet,
-    });
+    if (!values.lastSignedIn) values.lastSignedIn = new Date();
+    if (Object.keys(updateSet).length === 0) updateSet.lastSignedIn = new Date();
+    await db.insert(users).values(values).onDuplicateKeyUpdate({ set: updateSet });
   } catch (error) {
     console.error("[Database] Failed to upsert user:", error);
     throw error;
@@ -79,14 +62,328 @@ export async function upsertUser(user: InsertUser): Promise<void> {
 
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot get user: database not available");
-    return undefined;
-  }
-
+  if (!db) return undefined;
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
-
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ─── Products ─────────────────────────────────────────────────────────────────
+export async function getProducts(opts: {
+  categoryId?: number;
+  brandId?: number;
+  search?: string;
+  sort?: "featured" | "bestseller" | "newest" | "price_asc" | "price_desc";
+  limit?: number;
+  offset?: number;
+  isActive?: boolean;
+}) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0 };
+  const conditions = [];
+  if (opts.isActive !== undefined) conditions.push(eq(products.isActive, opts.isActive));
+  if (opts.categoryId) conditions.push(eq(products.categoryId, opts.categoryId));
+  if (opts.brandId) conditions.push(eq(products.brandId, opts.brandId));
+  if (opts.search) conditions.push(like(products.name, `%${opts.search}%`));
+
+  const orderBy = (() => {
+    switch (opts.sort) {
+      case "bestseller": return desc(products.soldCount);
+      case "newest": return desc(products.createdAt);
+      case "price_asc": return asc(products.price);
+      case "price_desc": return desc(products.price);
+      default: return desc(products.isFeatured);
+    }
+  })();
+
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const [items, countResult] = await Promise.all([
+    db.select().from(products).where(where).orderBy(orderBy).limit(opts.limit ?? 20).offset(opts.offset ?? 0),
+    db.select({ count: sql<number>`count(*)` }).from(products).where(where),
+  ]);
+  return { items, total: Number(countResult[0]?.count ?? 0) };
+}
+
+export async function getProductBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(products).where(eq(products.slug, slug)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function getProductById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(products).where(eq(products.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function getProductImages(productId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(productImages).where(eq(productImages.productId, productId)).orderBy(asc(productImages.sortOrder));
+}
+
+export async function getProductReviews(productId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(productReviews).where(and(eq(productReviews.productId, productId), eq(productReviews.isApproved, true))).orderBy(desc(productReviews.createdAt));
+}
+
+export async function createProduct(data: any) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const result = await db.insert(products).values(data);
+  return result;
+}
+
+export async function updateProduct(id: number, data: any) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.update(products).set(data).where(eq(products.id, id));
+}
+
+export async function deleteProduct(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.update(products).set({ isActive: false }).where(eq(products.id, id));
+}
+
+// ─── Brands & Categories ──────────────────────────────────────────────────────
+export async function getBrands() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(brands).orderBy(asc(brands.name));
+}
+
+export async function getCategories() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(categories).orderBy(asc(categories.sortOrder));
+}
+
+export async function createBrand(data: any) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.insert(brands).values(data);
+}
+
+export async function createCategory(data: any) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.insert(categories).values(data);
+}
+
+// ─── Cart ─────────────────────────────────────────────────────────────────────
+export async function getCartItems(sessionId: string) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(cartItems).where(eq(cartItems.sessionId, sessionId));
+}
+
+export async function upsertCartItem(sessionId: string, productId: number, quantity: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const existing = await db.select().from(cartItems).where(and(eq(cartItems.sessionId, sessionId), eq(cartItems.productId, productId))).limit(1);
+  if (existing.length > 0) {
+    return db.update(cartItems).set({ quantity }).where(and(eq(cartItems.sessionId, sessionId), eq(cartItems.productId, productId)));
+  }
+  return db.insert(cartItems).values({ sessionId, productId, quantity });
+}
+
+export async function removeCartItem(sessionId: string, productId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.delete(cartItems).where(and(eq(cartItems.sessionId, sessionId), eq(cartItems.productId, productId)));
+}
+
+export async function clearCart(sessionId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.delete(cartItems).where(eq(cartItems.sessionId, sessionId));
+}
+
+// ─── Vouchers ─────────────────────────────────────────────────────────────────
+export async function getVoucherByCode(code: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(vouchers).where(and(eq(vouchers.code, code), eq(vouchers.isActive, true))).limit(1);
+  return result[0] ?? null;
+}
+
+export async function getVouchers() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(vouchers).orderBy(desc(vouchers.createdAt));
+}
+
+// ─── Flash Sales ──────────────────────────────────────────────────────────────
+export async function getActiveFlashSales() {
+  const db = await getDb();
+  if (!db) return [];
+  const now = new Date();
+  return db.select().from(flashSales).where(and(eq(flashSales.isActive, true), lte(flashSales.startDate, now), gte(flashSales.endDate, now)));
+}
+
+export async function getFlashSales() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(flashSales).orderBy(desc(flashSales.createdAt));
+}
+
+// ─── Orders ───────────────────────────────────────────────────────────────────
+export async function createOrder(orderData: any, items: any[]) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const orderCode = `BT-${Date.now()}`;
+  await db.insert(orders).values({ ...orderData, orderCode });
+  const [newOrder] = await db.select().from(orders).where(eq(orders.orderCode, orderCode)).limit(1);
+  if (newOrder && items.length > 0) {
+    await db.insert(orderItems).values(items.map((item) => ({ ...item, orderId: newOrder.id })));
+  }
+  return newOrder;
+}
+
+export async function getOrders(opts: { status?: string; search?: string; limit?: number; offset?: number }) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0 };
+  const conditions = [];
+  if (opts.status) conditions.push(eq(orders.orderStatus, opts.status as any));
+  if (opts.search) conditions.push(like(orders.customerName, `%${opts.search}%`));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const [items, countResult] = await Promise.all([
+    db.select().from(orders).where(where).orderBy(desc(orders.createdAt)).limit(opts.limit ?? 20).offset(opts.offset ?? 0),
+    db.select({ count: sql<number>`count(*)` }).from(orders).where(where),
+  ]);
+  return { items, total: Number(countResult[0]?.count ?? 0) };
+}
+
+export async function getOrderById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function getOrderByCode(code: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(orders).where(eq(orders.orderCode, code)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function getOrderItems(orderId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+}
+
+export async function updateOrderStatus(id: number, status: string, paymentStatus?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const data: any = { orderStatus: status };
+  if (paymentStatus) data.paymentStatus = paymentStatus;
+  return db.update(orders).set(data).where(eq(orders.id, id));
+}
+
+// ─── Customers ────────────────────────────────────────────────────────────────
+export async function getCustomers(opts: { search?: string; limit?: number; offset?: number }) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0 };
+  const conditions = [];
+  if (opts.search) conditions.push(like(customers.name, `%${opts.search}%`));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const [items, countResult] = await Promise.all([
+    db.select().from(customers).where(where).orderBy(desc(customers.createdAt)).limit(opts.limit ?? 20).offset(opts.offset ?? 0),
+    db.select({ count: sql<number>`count(*)` }).from(customers).where(where),
+  ]);
+  return { items, total: Number(countResult[0]?.count ?? 0) };
+}
+
+export async function getCustomerById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(customers).where(eq(customers.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+// ─── Staff ────────────────────────────────────────────────────────────────────
+export async function getStaff() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(staff).where(eq(staff.isActive, true)).orderBy(desc(staff.totalRevenue));
+}
+
+export async function getStaffByAffiliateCode(code: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(staff).where(eq(staff.affiliateCode, code)).limit(1);
+  return result[0] ?? null;
+}
+
+// ─── Dashboard Analytics ──────────────────────────────────────────────────────
+export async function getDashboardStats() {
+  const db = await getDb();
+  if (!db) return null;
+  const [totalOrders] = await db.select({ count: sql<number>`count(*)`, revenue: sql<number>`sum(total)` }).from(orders);
+  const [paidOrders] = await db.select({ count: sql<number>`count(*)`, revenue: sql<number>`sum(total)` }).from(orders).where(eq(orders.paymentStatus, "paid"));
+  const [totalCustomers] = await db.select({ count: sql<number>`count(*)` }).from(customers);
+  const [totalProducts] = await db.select({ count: sql<number>`count(*)` }).from(products).where(eq(products.isActive, true));
+  const topProducts = await db.select({ id: products.id, name: products.name, soldCount: products.soldCount, price: products.price }).from(products).where(eq(products.isActive, true)).orderBy(desc(products.soldCount)).limit(10);
+  const sourceStats = await db.select({ source: orders.source, count: sql<number>`count(*)` }).from(orders).groupBy(orders.source).orderBy(desc(sql`count(*)`));
+  const staffStats = await db.select({ staffId: orders.staffId, count: sql<number>`count(*)`, revenue: sql<number>`sum(total)` }).from(orders).where(sql`staffId IS NOT NULL`).groupBy(orders.staffId);
+  return {
+    totalOrders: Number(totalOrders?.count ?? 0),
+    totalRevenue: Number(totalOrders?.revenue ?? 0),
+    paidRevenue: Number(paidOrders?.revenue ?? 0),
+    totalCustomers: Number(totalCustomers?.count ?? 0),
+    totalProducts: Number(totalProducts?.count ?? 0),
+    topProducts,
+    sourceStats,
+    staffStats,
+  };
+}
+
+// ─── Posts ────────────────────────────────────────────────────────────────────
+export async function getPosts(opts: { published?: boolean; limit?: number; offset?: number }) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0 };
+  const conditions = [];
+  if (opts.published !== undefined) conditions.push(eq(posts.isPublished, opts.published));
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const [items, countResult] = await Promise.all([
+    db.select().from(posts).where(where).orderBy(desc(posts.createdAt)).limit(opts.limit ?? 20).offset(opts.offset ?? 0),
+    db.select({ count: sql<number>`count(*)` }).from(posts).where(where),
+  ]);
+  return { items, total: Number(countResult[0]?.count ?? 0) };
+}
+
+// ─── Pixel Settings ───────────────────────────────────────────────────────────
+export async function getPixelSettings() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(pixelSettings);
+}
+
+export async function updatePixelSetting(platform: string, data: any) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.update(pixelSettings).set(data).where(eq(pixelSettings.platform, platform as any));
+}
+
+// ─── Sheets Sync ──────────────────────────────────────────────────────────────
+export async function getSheetsSyncConfig() {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(sheetsSyncConfig).limit(1);
+  return result[0] ?? null;
+}
+
+export async function updateSheetsSyncConfig(data: any) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const existing = await getSheetsSyncConfig();
+  if (existing) {
+    return db.update(sheetsSyncConfig).set(data).where(eq(sheetsSyncConfig.id, existing.id));
+  }
+  return db.insert(sheetsSyncConfig).values(data);
+}

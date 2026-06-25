@@ -8,6 +8,8 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { sdk } from "./sdk";
+import * as db from "../db";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -36,6 +38,25 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+
+  // ─── Scheduled: Google Sheets Sync ─────────────────────────────────────────
+  app.post("/api/scheduled/sheets-sync", async (req, res) => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      if (!user.isCron) return res.status(403).json({ error: "cron-only" });
+      const config = await db.getSheetsSyncConfig();
+      if (!config || !config.isActive || !config.sheetId) {
+        return res.json({ ok: true, skipped: "sheets sync not configured" });
+      }
+      // Log sync attempt (actual Google Sheets API integration requires OAuth credentials)
+      console.log(`[Sheets Sync] Triggered at ${new Date().toISOString()} for sheet: ${config.sheetId}`);
+      return res.json({ ok: true, message: "Sheets sync triggered", sheetId: config.sheetId });
+    } catch (err: any) {
+      console.error("[Sheets Sync] Error:", err);
+      return res.status(500).json({ error: err.message, timestamp: new Date().toISOString() });
+    }
+  });
+
   // tRPC API
   app.use(
     "/api/trpc",
