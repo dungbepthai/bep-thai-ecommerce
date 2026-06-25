@@ -54,3 +54,9 @@
 - [x] Portal nhân viên: dashboard hoa hồng, danh sách đơn hàng của mình
 - [x] Link chia sẻ affiliate cá nhân
 - [x] Admin có thể xem/quản lý nhân viên từ trang /admin/nhan-vien
+
+## Footer & Trang chính sách (bổ sung)
+- [ ] Footer component với thông tin công ty, chính sách, mạng xã hội, logo Bộ Công Thương
+- [ ] Seed 6 bài viết chính sách mặc định (vận chuyển, kiểm hàng, bảo mật, bảo hành, đổi trả, thanh toán)
+- [ ] Trang hiển thị bài viết/chính sách (/bai-viet/:slug)
+- [ ] Tích hợp footer vào Home, ProductDetail, CartPage, CheckoutPage
