@@ -233,6 +233,8 @@ export const staff = mysqlTable("staff", {
   name: varchar("name", { length: 255 }).notNull(),
   phone: varchar("phone", { length: 20 }),
   email: varchar("email", { length: 320 }),
+  username: varchar("username", { length: 100 }).unique(),
+  passwordHash: varchar("passwordHash", { length: 255 }),
   affiliateCode: varchar("affiliateCode", { length: 50 }).notNull().unique(),
   totalOrders: int("totalOrders").default(0).notNull(),
   totalRevenue: decimal("totalRevenue", { precision: 15, scale: 0 }).default("0"),

@@ -10,6 +10,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { sdk } from "./sdk";
 import * as db from "../db";
+import { syncToSheets } from "../sheets";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -48,9 +49,29 @@ async function startServer() {
       if (!config || !config.isActive || !config.sheetId) {
         return res.json({ ok: true, skipped: "sheets sync not configured" });
       }
-      // Log sync attempt (actual Google Sheets API integration requires OAuth credentials)
+      if (!config.serviceAccountJson) {
+        return res.json({ ok: true, skipped: "service account not configured" });
+      }
       console.log(`[Sheets Sync] Triggered at ${new Date().toISOString()} for sheet: ${config.sheetId}`);
-      return res.json({ ok: true, message: "Sheets sync triggered", sheetId: config.sheetId });
+      // Fetch data to sync
+      const [orders, customers, products] = await Promise.all([
+        config.syncOrders ? db.getOrders({ limit: 5000 }).then(r => r?.items) : Promise.resolve(undefined),
+        config.syncCustomers ? db.getCustomers({ limit: 5000 }).then(r => r?.items) : Promise.resolve(undefined),
+        config.syncProducts ? db.getProducts({ limit: 5000 }).then(r => r?.items) : Promise.resolve(undefined),
+      ]);
+      const results = await syncToSheets(
+        {
+          sheetId: config.sheetId,
+          serviceAccountJson: config.serviceAccountJson,
+          syncOrders: !!config.syncOrders,
+          syncCustomers: !!config.syncCustomers,
+          syncProducts: !!config.syncProducts,
+        },
+        { orders, customers, products }
+      );
+      // Update lastSyncAt
+      await db.updateSheetsSyncConfig({ lastSyncAt: new Date() } as any);
+      return res.json({ ok: true, results, timestamp: new Date().toISOString() });
     } catch (err: any) {
       console.error("[Sheets Sync] Error:", err);
       return res.status(500).json({ error: err.message, timestamp: new Date().toISOString() });

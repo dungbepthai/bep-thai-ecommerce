@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "./db";
 import { notifyOwner } from "./_core/notification";
+import bcrypt from "bcryptjs";
 
 // Admin guard
 const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
@@ -288,20 +289,42 @@ export const appRouter = router({
   // ─── Customers ──────────────────────────────────────────────────────────────
   // ─── Staff Auth ───────────────────────────────────────────────────────────
   staffAuth: router({
-    // Đăng nhập nhân viên bằng số điện thoại + mã affiliate
+    // Đăng nhập bằng số điện thoại + mã affiliate
     login: publicProcedure
       .input(z.object({
         phone: z.string().min(9).max(15),
         affiliateCode: z.string().min(3),
       }))
       .mutation(async ({ input, ctx }) => {
-        const staff = await db.getStaffByPhoneAndCode(input.phone.replace(/\D/g,''), input.affiliateCode.toUpperCase());
-        if (!staff) throw new TRPCError({ code: "UNAUTHORIZED", message: "Số điện thoại hoặc mã nhân viên không đúng" });
-        if (!staff.isActive) throw new TRPCError({ code: "FORBIDDEN", message: "Tài khoản đã bị vô hiệu hóa" });
-        const payload = { id: staff.id, name: staff.name, phone: staff.phone, affiliateCode: staff.affiliateCode, commission: staff.commission };
+        const staffRow = await db.getStaffByPhoneAndCode(input.phone.replace(/\D/g,''), input.affiliateCode.toUpperCase());
+        if (!staffRow) throw new TRPCError({ code: "UNAUTHORIZED", message: "Số điện thoại hoặc mã nhân viên không đúng" });
+        if (!staffRow.isActive) throw new TRPCError({ code: "FORBIDDEN", message: "Tài khoản đã bị vô hiệu hóa" });
+        const payload = { id: staffRow.id, name: staffRow.name, phone: staffRow.phone, affiliateCode: staffRow.affiliateCode, commission: staffRow.commission };
         ctx.res.cookie("bt_staff", JSON.stringify(payload), {
           httpOnly: false,
-          maxAge: 60 * 60 * 24 * 7, // 7 ngày
+          maxAge: 60 * 60 * 24 * 7,
+          sameSite: "lax",
+          path: "/",
+        });
+        return { success: true, staff: payload };
+      }),
+
+    // Đăng nhập bằng username + mật khẩu
+    loginWithPassword: publicProcedure
+      .input(z.object({
+        username: z.string().min(1),
+        password: z.string().min(1),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const staffRow = await db.getStaffByUsername(input.username);
+        if (!staffRow || !staffRow.passwordHash) throw new TRPCError({ code: "UNAUTHORIZED", message: "Tên đăng nhập hoặc mật khẩu không đúng" });
+        if (!staffRow.isActive) throw new TRPCError({ code: "FORBIDDEN", message: "Tài khoản đã bị vô hiệu hóa" });
+        const valid = await bcrypt.compare(input.password, staffRow.passwordHash);
+        if (!valid) throw new TRPCError({ code: "UNAUTHORIZED", message: "Tên đăng nhập hoặc mật khẩu không đúng" });
+        const payload = { id: staffRow.id, name: staffRow.name, phone: staffRow.phone, affiliateCode: staffRow.affiliateCode, commission: staffRow.commission, username: staffRow.username };
+        ctx.res.cookie("bt_staff", JSON.stringify(payload), {
+          httpOnly: false,
+          maxAge: 60 * 60 * 24 * 7,
           sameSite: "lax",
           path: "/",
         });
@@ -313,12 +336,10 @@ export const appRouter = router({
       return { success: true };
     }),
 
-    // Lấy đơn hàng của nhân viên
     myOrders: publicProcedure
       .input(z.object({ affiliateCode: z.string(), limit: z.number().optional(), offset: z.number().optional() }))
       .query(({ input }) => db.getOrdersByAffiliateCode(input.affiliateCode, input.limit ?? 50, input.offset ?? 0)),
 
-    // Thống kê hoa hồng
     myStats: publicProcedure
       .input(z.object({ affiliateCode: z.string() }))
       .query(({ input }) => db.getStaffStatsByCode(input.affiliateCode)),
@@ -373,10 +394,48 @@ export const appRouter = router({
 
   // ─── Staff ──────────────────────────────────────────────────────────────────
   staff: router({
-    list: adminProcedure.query(() => db.getStaff()),
+    list: adminProcedure.query(() => db.getAllStaff()),
     checkAffiliate: publicProcedure
       .input(z.object({ code: z.string() }))
       .query(({ input }) => db.getStaffByAffiliateCode(input.code)),
+
+    // Admin CRUD
+    create: adminProcedure
+      .input(z.object({
+        name: z.string().min(1),
+        phone: z.string().optional(),
+        email: z.string().email().optional().or(z.literal("")),
+        username: z.string().min(3).optional(),
+        password: z.string().min(6).optional(),
+        affiliateCode: z.string().min(3),
+        commission: z.number().min(0).max(100).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { password, ...rest } = input;
+        const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
+        return db.createStaffMember({ ...rest, passwordHash });
+      }),
+
+    update: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().min(1).optional(),
+        phone: z.string().optional(),
+        email: z.string().optional(),
+        username: z.string().min(3).optional(),
+        password: z.string().min(6).optional(),
+        commission: z.number().min(0).max(100).optional(),
+        isActive: z.boolean().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, password, ...rest } = input;
+        const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
+        return db.updateStaffMember(id, { ...rest, ...(passwordHash ? { passwordHash } : {}) });
+      }),
+
+    delete: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(({ input }) => db.deleteStaffMember(input.id)),
   }),
 
   // ─── Dashboard ──────────────────────────────────────────────────────────────

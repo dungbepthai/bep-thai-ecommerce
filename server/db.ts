@@ -542,3 +542,74 @@ export async function getPostBySlug(slug: string) {
   const result = await db.select().from(posts).where(eq(posts.slug, slug)).limit(1);
   return result[0] ?? null;
 }
+
+// ─── Staff CRUD (Admin) ───────────────────────────────────────────────────────
+export async function getAllStaff() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(staff).orderBy(desc(staff.createdAt));
+}
+
+export async function getStaffById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(staff).where(eq(staff.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function createStaffMember(data: {
+  name: string;
+  phone?: string;
+  email?: string;
+  username?: string;
+  passwordHash?: string;
+  affiliateCode: string;
+  commission?: number;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const [result] = await db.insert(staff).values({
+    name: data.name,
+    phone: data.phone,
+    email: data.email,
+    username: data.username,
+    passwordHash: data.passwordHash,
+    affiliateCode: data.affiliateCode.toUpperCase(),
+    commission: data.commission?.toString() ?? "5.00",
+    isActive: true,
+  });
+  return { id: (result as any).insertId };
+}
+
+export async function updateStaffMember(id: number, data: {
+  name?: string;
+  phone?: string;
+  email?: string;
+  username?: string;
+  passwordHash?: string;
+  commission?: number;
+  isActive?: boolean;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const updateData: any = { ...data };
+  if (data.commission !== undefined) updateData.commission = data.commission.toString();
+  await db.update(staff).set(updateData).where(eq(staff.id, id));
+  return { success: true };
+}
+
+export async function deleteStaffMember(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(staff).where(eq(staff.id, id));
+  return { success: true };
+}
+
+export async function getStaffByUsername(username: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(staff)
+    .where(eq(staff.username, username))
+    .limit(1);
+  return result[0] ?? null;
+}

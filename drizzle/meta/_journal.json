@@ -15,6 +15,13 @@
       "when": 1782376703796,
       "tag": "0001_normal_jackpot",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1782392556598,
+      "tag": "0002_early_quasimodo",
+      "breakpoints": true
     }
   ]
 }
