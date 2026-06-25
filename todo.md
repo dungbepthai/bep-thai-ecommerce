@@ -37,3 +37,9 @@
 - [x] Vitest tests cho auth router
 - [x] Responsive mobile-first
 - [x] Checkpoint và bàn giao
+
+## Đăng nhập / Đăng ký (bổ sung)
+- [x] Trang đăng nhập/đăng ký khách hàng (số điện thoại + họ tên)
+- [x] Nút đăng nhập/tài khoản trên header storefront
+- [x] Trang tài khoản khách hàng (lịch sử đơn hàng)
+- [x] Cải thiện màn hình đăng nhập admin với hướng dẫn rõ ràng

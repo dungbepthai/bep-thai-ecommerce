@@ -41,10 +41,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <LayoutDashboard className="w-8 h-8 text-primary" />
           </div>
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Đăng nhập Admin</h2>
-          <p className="text-gray-500 text-sm mb-6">Vui lòng đăng nhập để truy cập trang quản trị</p>
+          <h2 className="text-xl font-bold text-gray-800 mb-2">Đăng nhập Quản trị</h2>
+          <p className="text-gray-500 text-sm mb-4">Trang quản trị dành riêng cho chủ shop Bếp Thái.</p>
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-left">
+            <p className="text-xs font-semibold text-amber-700 mb-1">📋 Hướng dẫn đăng nhập admin:</p>
+            <ol className="text-xs text-amber-600 space-y-1 list-decimal list-inside">
+              <li>Nhấn nút "Đăng nhập với Manus" bên dưới</li>
+              <li>Đăng nhập bằng tài khoản Manus của chủ shop</li>
+              <li>Hệ thống tự động cấp quyền admin</li>
+            </ol>
+          </div>
           <Button className="w-full bg-primary text-white" onClick={() => window.location.href = getLoginUrl()}>
-            Đăng nhập
+            Đăng nhập với Manus
           </Button>
           <Link href="/" className="block mt-3 text-sm text-gray-400 hover:text-primary transition-colors">
             ← Về trang chủ

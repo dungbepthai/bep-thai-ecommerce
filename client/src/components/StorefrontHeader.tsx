@@ -1,6 +1,6 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { Search, ShoppingCart, Menu, X } from "lucide-react";
+import { Search, ShoppingCart, User } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { getSessionId } from "@/lib/utils";
 
@@ -8,6 +8,14 @@ export default function StorefrontHeader() {
   const [search, setSearch] = useState("");
   const [, navigate] = useLocation();
   const sessionId = useMemo(() => getSessionId(), []);
+  const [customerName, setCustomerName] = useState<string | null>(null);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("bt_customer");
+    if (stored) {
+      try { setCustomerName(JSON.parse(stored).name ?? null); } catch {}
+    }
+  }, []);
 
   const { data: cartItems } = trpc.cart.get.useQuery({ sessionId });
   const cartCount = cartItems?.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
@@ -43,6 +51,11 @@ export default function StorefrontHeader() {
               </button>
             </div>
           </form>
+
+          {/* Account */}
+          <Link href={customerName ? "/tai-khoan" : "/dang-nhap"} className="flex-shrink-0 p-1.5 text-gray-600 hover:text-primary transition-colors">
+            <User className="w-5 h-5" />
+          </Link>
 
           {/* Cart */}
           <Link href="/gio-hang" className="relative flex-shrink-0 p-1.5 text-gray-600 hover:text-primary transition-colors">

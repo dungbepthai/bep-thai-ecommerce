@@ -277,9 +277,51 @@ export const appRouter = router({
         }).catch(() => {});
         return { success: true };
       }),
+
+    // Khách hàng tra cứu đơn hàng theo số điện thoại
+    byPhone: publicProcedure
+      .input(z.object({ phone: z.string().min(9) }))
+      .query(({ input }) => db.getOrdersByPhone(input.phone)),
   }),
 
   // ─── Customers ──────────────────────────────────────────────────────────────
+  // ─── Customer Auth ─────────────────────────────────────────────────────────
+  customerAuth: router({
+    // Đăng ký / đăng nhập bằng số điện thoại + họ tên
+    loginOrRegister: publicProcedure
+      .input(z.object({
+        phone: z.string().min(9).max(15),
+        name: z.string().min(1).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const existing = await db.getCustomerByPhone(input.phone);
+        if (existing) {
+          // Đã có tài khoản → đăng nhập
+          ctx.res.cookie("bt_customer", JSON.stringify({ id: existing.id, name: existing.name, phone: existing.phone }), {
+            httpOnly: false,
+            maxAge: 60 * 60 * 24 * 30, // 30 ngày
+            sameSite: "lax",
+            path: "/",
+          });
+          return { success: true, customer: existing, isNew: false };
+        }
+        // Chưa có → tạo mới
+        const newCustomer = await db.createCustomer({ name: input.name ?? "Khách hàng", phone: input.phone });
+        ctx.res.cookie("bt_customer", JSON.stringify({ id: newCustomer.id, name: newCustomer.name, phone: newCustomer.phone }), {
+          httpOnly: false,
+          maxAge: 60 * 60 * 24 * 30,
+          sameSite: "lax",
+          path: "/",
+        });
+        return { success: true, customer: newCustomer, isNew: true };
+      }),
+
+    logout: publicProcedure.mutation(({ ctx }) => {
+      ctx.res.clearCookie("bt_customer", { path: "/" });
+      return { success: true };
+    }),
+  }),
+
   customers: router({
     adminList: adminProcedure
       .input(z.object({ search: z.string().optional(), limit: z.number().optional(), offset: z.number().optional() }).optional())

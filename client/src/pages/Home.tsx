@@ -227,6 +227,10 @@ export default function Home() {
               <ShoppingCart className="w-5 h-5" />
               <span className="text-[10px] mt-0.5">Giỏ hàng</span>
             </Link>
+            <Link href="/tai-khoan" className="flex-1 flex flex-col items-center py-2 text-gray-400 hover:text-primary transition-colors">
+              <Bell className="w-5 h-5" />
+              <span className="text-[10px] mt-0.5">Tài khoản</span>
+            </Link>
             <Link href="/admin" className="flex-1 flex flex-col items-center py-2 text-gray-400 hover:text-primary transition-colors">
               <Package className="w-5 h-5" />
               <span className="text-[10px] mt-0.5">Quản lý</span>

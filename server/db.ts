@@ -442,3 +442,32 @@ export async function createReview(data: {
   });
   return result;
 }
+
+// ─── Customer Auth ────────────────────────────────────────────────────────────
+export async function getCustomerByPhone(phone: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function createCustomer(data: { name: string; phone: string; email?: string }) {
+  const db = await getDb();
+  if (!db) return { id: 0, name: data.name, phone: data.phone, email: null, address: null, city: null, totalOrders: 0, totalSpent: "0", source: null, notes: null, createdAt: new Date(), updatedAt: new Date() };
+  const [result] = await db.insert(customers).values({
+    name: data.name,
+    phone: data.phone,
+    email: data.email ?? null,
+    totalOrders: 0,
+    totalSpent: "0" as any,
+    source: "website",
+  });
+  const inserted = await db.select().from(customers).where(eq(customers.phone, data.phone)).limit(1);
+  return inserted[0];
+}
+
+export async function getOrdersByPhone(phone: string) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(orders).where(eq(orders.customerPhone, phone)).orderBy(desc(orders.createdAt)).limit(20);
+}
