@@ -471,3 +471,67 @@ export async function getOrdersByPhone(phone: string) {
   if (!db) return [];
   return db.select().from(orders).where(eq(orders.customerPhone, phone)).orderBy(desc(orders.createdAt)).limit(20);
 }
+
+// ─── Staff Auth ───────────────────────────────────────────────────────────────
+export async function getStaffByPhoneAndCode(phone: string, affiliateCode: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(staff)
+    .where(and(eq(staff.phone, phone), eq(staff.affiliateCode, affiliateCode)))
+    .limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getOrdersByAffiliateCode(affiliateCode: string, limit = 50, offset = 0) {
+  const db = await getDb();
+  if (!db) return [];
+  // Tìm staffId từ affiliateCode
+  const staffRow = await db.select({ id: staff.id }).from(staff).where(eq(staff.affiliateCode, affiliateCode)).limit(1);
+  if (!staffRow.length) return [];
+  const staffId = staffRow[0].id;
+  return db.select().from(orders)
+    .where(eq(orders.staffId, staffId))
+    .orderBy(desc(orders.createdAt))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function getStaffStatsByCode(affiliateCode: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const staffRow = await db.select().from(staff).where(eq(staff.affiliateCode, affiliateCode)).limit(1);
+  if (!staffRow.length) return null;
+  const s = staffRow[0];
+  // Đếm đơn hàng theo trạng thái
+  const allOrders = await db.select({
+    total: orders.total,
+    orderStatus: orders.orderStatus,
+    paymentStatus: orders.paymentStatus,
+    createdAt: orders.createdAt,
+  }).from(orders).where(eq(orders.staffId, s.id));
+
+  const totalOrders = allOrders.length;
+  const deliveredOrders = allOrders.filter(o => o.orderStatus === 'delivered');
+  const totalRevenue = deliveredOrders.reduce((sum, o) => sum + Number(o.total), 0);
+  const commission = Number(s.commission ?? 5);
+  const totalCommission = totalRevenue * commission / 100;
+
+  // Đơn tháng này
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthOrders = allOrders.filter(o => new Date(o.createdAt) >= startOfMonth);
+  const monthRevenue = monthOrders.filter(o => o.orderStatus === 'delivered').reduce((sum, o) => sum + Number(o.total), 0);
+  const monthCommission = monthRevenue * commission / 100;
+
+  return {
+    staff: s,
+    totalOrders,
+    totalRevenue,
+    totalCommission,
+    commissionRate: commission,
+    monthOrders: monthOrders.length,
+    monthRevenue,
+    monthCommission,
+    pendingOrders: allOrders.filter(o => ['pending','confirmed','processing','shipping'].includes(o.orderStatus)).length,
+  };
+}

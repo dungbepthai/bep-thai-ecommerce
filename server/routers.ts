@@ -285,6 +285,44 @@ export const appRouter = router({
   }),
 
   // ─── Customers ──────────────────────────────────────────────────────────────
+  // ─── Staff Auth ───────────────────────────────────────────────────────────
+  staffAuth: router({
+    // Đăng nhập nhân viên bằng số điện thoại + mã affiliate
+    login: publicProcedure
+      .input(z.object({
+        phone: z.string().min(9).max(15),
+        affiliateCode: z.string().min(3),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const staff = await db.getStaffByPhoneAndCode(input.phone.replace(/\D/g,''), input.affiliateCode.toUpperCase());
+        if (!staff) throw new TRPCError({ code: "UNAUTHORIZED", message: "Số điện thoại hoặc mã nhân viên không đúng" });
+        if (!staff.isActive) throw new TRPCError({ code: "FORBIDDEN", message: "Tài khoản đã bị vô hiệu hóa" });
+        const payload = { id: staff.id, name: staff.name, phone: staff.phone, affiliateCode: staff.affiliateCode, commission: staff.commission };
+        ctx.res.cookie("bt_staff", JSON.stringify(payload), {
+          httpOnly: false,
+          maxAge: 60 * 60 * 24 * 7, // 7 ngày
+          sameSite: "lax",
+          path: "/",
+        });
+        return { success: true, staff: payload };
+      }),
+
+    logout: publicProcedure.mutation(({ ctx }) => {
+      ctx.res.clearCookie("bt_staff", { path: "/" });
+      return { success: true };
+    }),
+
+    // Lấy đơn hàng của nhân viên
+    myOrders: publicProcedure
+      .input(z.object({ affiliateCode: z.string(), limit: z.number().optional(), offset: z.number().optional() }))
+      .query(({ input }) => db.getOrdersByAffiliateCode(input.affiliateCode, input.limit ?? 50, input.offset ?? 0)),
+
+    // Thống kê hoa hồng
+    myStats: publicProcedure
+      .input(z.object({ affiliateCode: z.string() }))
+      .query(({ input }) => db.getStaffStatsByCode(input.affiliateCode)),
+  }),
+
   // ─── Customer Auth ─────────────────────────────────────────────────────────
   customerAuth: router({
     // Đăng ký / đăng nhập bằng số điện thoại + họ tên

@@ -24,6 +24,8 @@ import AdminReviews from "./pages/admin/AdminReviews";
 import AdminBlog from "./pages/admin/AdminBlog";
 import CustomerLogin from "./pages/CustomerLogin";
 import CustomerAccount from "./pages/CustomerAccount";
+import StaffLogin from "./pages/staff/StaffLogin";
+import StaffPortal from "./pages/staff/StaffPortal";
 
 function Router() {
   return (
@@ -38,6 +40,8 @@ function Router() {
       <Route path="/tra-cuu-don-hang" component={OrderLookup} />
       <Route path="/dang-nhap" component={CustomerLogin} />
       <Route path="/tai-khoan" component={CustomerAccount} />
+      <Route path="/nhan-vien/dang-nhap" component={StaffLogin} />
+      <Route path="/nhan-vien/portal" component={StaffPortal} />
 
       {/* Admin */}
       <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />

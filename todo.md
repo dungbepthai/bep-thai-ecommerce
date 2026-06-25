@@ -20,7 +20,10 @@
 - [x] Quản lý đánh giá sản phẩm (UI placeholder)
 - [x] Quản lý đơn hàng: danh sách, chi tiết, cập nhật trạng thái
 - [x] Quản lý khách hàng: danh sách, chi tiết lịch sử mua
-- [x] Quản lý nhân viên & hệ thống affiliate (link chia sẻ)
+- [x] Quản lý nhân viên / affiliate
+- [x] Portal nhân viên (/nhan-vien/portal)
+- [x] Trang đăng nhập nhân viên (/nhan-vien/dang-nhap)
+- [x] Hệ thống affiliate (link chia sẻ)
 - [x] Quản lý khuyến mãi: Flash sale, Mega sale, voucher vận chuyển, voucher giảm giá
 - [x] Quản lý bài viết (blog) (UI placeholder)
 - [x] Báo cáo tổng quan: doanh thu, đơn hàng, top sản phẩm, nguồn đơn, nhân viên
@@ -43,3 +46,11 @@
 - [x] Nút đăng nhập/tài khoản trên header storefront
 - [x] Trang tài khoản khách hàng (lịch sử đơn hàng)
 - [x] Cải thiện màn hình đăng nhập admin với hướng dẫn rõ ràng
+
+## Portal Nhân viên (bổ sung)
+- [ ] Thêm cột phone và password vào bảng staff
+- [ ] API đăng nhập nhân viên bằng số điện thoại + mã nhân viên
+- [ ] Trang đăng nhập nhân viên (/nhan-vien/dang-nhap)
+- [ ] Portal nhân viên: dashboard hoa hồng, danh sách đơn hàng của mình
+- [ ] Link chia sẻ affiliate cá nhân
+- [ ] Admin có thể xem/quản lý nhân viên từ portal
