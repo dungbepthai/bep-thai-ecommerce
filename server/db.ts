@@ -669,3 +669,17 @@ export async function deleteFlashSale(id: number) {
   await db.delete(flashSales).where(eq(flashSales.id, id));
   return { success: true };
 }
+
+// ─── Customer Password Auth ────────────────────────────────────────────────────
+export async function getCustomerByPhoneWithPassword(phone: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function updateCustomerPassword(id: number, passwordHash: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(customers).set({ passwordHash } as any).where(eq(customers.id, id));
+}

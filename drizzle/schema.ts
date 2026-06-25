@@ -140,6 +140,7 @@ export const customers = mysqlTable("customers", {
   totalSpent: decimal("totalSpent", { precision: 15, scale: 0 }).default("0"),
   source: varchar("source", { length: 100 }),
   notes: text("notes"),
+  passwordHash: varchar("password_hash", { length: 255 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

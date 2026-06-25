@@ -24,6 +24,7 @@ import AdminCatalog from "./pages/admin/AdminCatalog";
 import AdminReviews from "./pages/admin/AdminReviews";
 import AdminBlog from "./pages/admin/AdminBlog";
 import CustomerLogin from "./pages/CustomerLogin";
+import UnifiedLoginPage from "./pages/UnifiedLoginPage";
 import CustomerAccount from "./pages/CustomerAccount";
 import StaffLogin from "./pages/staff/StaffLogin";
 import StaffPortal from "./pages/staff/StaffPortal";
@@ -57,7 +58,7 @@ function Router() {
       <Route path="/thanh-toan" component={CheckoutPage} />
       <Route path="/dat-hang-thanh-cong/:code" component={OrderSuccess} />
       <Route path="/tra-cuu-don-hang" component={OrderLookup} />
-      <Route path="/dang-nhap" component={CustomerLogin} />
+      <Route path="/dang-nhap" component={UnifiedLoginPage} />
       <Route path="/tai-khoan" component={CustomerAccount} />
       <Route path="/bai-viet/:slug" component={PostPage} />
       <Route path="/nhan-vien/dang-nhap" component={StaffLogin} />

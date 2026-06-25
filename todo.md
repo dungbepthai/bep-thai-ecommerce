@@ -78,3 +78,11 @@
 - [x] Google Sheets: sync sản phẩm (tên, giá, tồn kho, đã bán)
 - [x] Google Sheets: sync đơn hàng (mã đơn, khách, sản phẩm, tổng tiền, trạng thái)
 - [x] Admin: nút "Đồng bộ Google Sheets" với trạng thái và thời gian sync gần nhất
+
+## Trang đăng nhập chung (bổ sung)
+- [x] DB: thêm cột password_hash vào bảng customers
+- [x] DB helper: getCustomerByPhoneWithPassword, updateCustomerPassword
+- [x] API: auth.loginUnified — nhận phone+password, kiểm tra admin/staff/customer, trả về role+redirectTo
+- [x] Trang /dang-nhap: form SĐT + mật khẩu, gọi loginUnified, redirect đúng role
+- [x] App.tsx: route /dang-nhap trỏ tới UnifiedLoginPage thay vì CustomerLogin
+- [x] StorefrontHeader: icon người dùng link tới /dang-nhap (đã đúng)

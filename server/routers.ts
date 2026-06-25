@@ -514,6 +514,85 @@ export const appRouter = router({
       ctx.res.clearCookie("bt_customer", { path: "/" });
       return { success: true };
     }),
+
+    // Đặt mật khẩu cho tài khoản khách hàng
+    setPassword: publicProcedure
+      .input(z.object({ phone: z.string().min(9), password: z.string().min(6) }))
+      .mutation(async ({ input }) => {
+        const customer = await db.getCustomerByPhone(input.phone);
+        if (!customer) throw new TRPCError({ code: "NOT_FOUND", message: "Không tìm thấy tài khoản" });
+        const hash = await bcrypt.hash(input.password, 12);
+        await db.updateCustomerPassword(customer.id, hash);
+        return { success: true };
+      }),
+  }),
+
+  // ─── Unified Login (cho tất cả roles) ────────────────────────────────────────
+  unifiedAuth: router({
+    login: publicProcedure
+      .input(z.object({
+        phone: z.string().min(9).max(15),
+        password: z.string().min(1),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const phone = input.phone.trim();
+        const password = input.password;
+
+        // 1. Kiểm tra admin (username = phone)
+        const adminRow = await db.getAdminByUsername(phone);
+        if (adminRow && adminRow.isActive) {
+          const valid = await bcrypt.compare(password, adminRow.passwordHash);
+          if (valid) {
+            const payload = { id: adminRow.id, username: adminRow.username, fullName: adminRow.fullName, role: "admin" as const };
+            ctx.res.cookie("bt_admin", JSON.stringify(payload), {
+              httpOnly: false, maxAge: 60 * 60 * 24 * 7, sameSite: "lax", path: "/",
+            });
+            return { success: true, role: "admin" as const, redirectTo: "/admin", name: adminRow.fullName };
+          }
+        }
+
+        // 2. Kiểm tra nhân viên (phone hoặc username = phone)
+        const staffByPhone = await db.getStaffByPhoneAndCode(phone.replace(/\D/g, ''), '');
+        // Tìm nhân viên theo phone trực tiếp
+        const staffRow = await (async () => {
+          // Thử tìm theo username trước
+          const byUsername = await db.getStaffByUsername(phone);
+          if (byUsername) return byUsername;
+          // Thử tìm theo phone
+          const dbConn = await db.getDb();
+          if (!dbConn) return null;
+          const { staff: staffTable } = await import('../drizzle/schema');
+          const { eq } = await import('drizzle-orm');
+          const rows = await dbConn.select().from(staffTable).where(eq(staffTable.phone, phone.replace(/\D/g, ''))).limit(1);
+          return rows[0] ?? null;
+        })();
+
+        if (staffRow && staffRow.passwordHash && staffRow.isActive) {
+          const valid = await bcrypt.compare(password, staffRow.passwordHash);
+          if (valid) {
+            const payload = { id: staffRow.id, name: staffRow.name, phone: staffRow.phone, affiliateCode: staffRow.affiliateCode, commission: staffRow.commission, username: staffRow.username };
+            ctx.res.cookie("bt_staff", JSON.stringify(payload), {
+              httpOnly: false, maxAge: 60 * 60 * 24 * 7, sameSite: "lax", path: "/",
+            });
+            return { success: true, role: "staff" as const, redirectTo: "/nhan-vien/portal", name: staffRow.name };
+          }
+        }
+
+        // 3. Kiểm tra khách hàng (phone + password)
+        const customerRow = await db.getCustomerByPhoneWithPassword(phone.replace(/\D/g, ''));
+        if (customerRow && customerRow.passwordHash) {
+          const valid = await bcrypt.compare(password, customerRow.passwordHash);
+          if (valid) {
+            const payload = { id: customerRow.id, name: customerRow.name, phone: customerRow.phone };
+            ctx.res.cookie("bt_customer", JSON.stringify(payload), {
+              httpOnly: false, maxAge: 60 * 60 * 24 * 30, sameSite: "lax", path: "/",
+            });
+            return { success: true, role: "customer" as const, redirectTo: "/", name: customerRow.name };
+          }
+        }
+
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Số điện thoại hoặc mật khẩu không đúng" });
+      }),
   }),
 
   customers: router({
