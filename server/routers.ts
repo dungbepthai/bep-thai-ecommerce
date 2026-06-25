@@ -191,15 +191,51 @@ export const appRouter = router({
         maxDiscount: z.number().optional(),
         usageLimit: z.number().optional(),
         description: z.string().optional(),
+        productIds: z.array(z.number()).optional(),
       }))
       .mutation(async ({ input }) => {
         const d = await db.getDb();
         if (!d) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
         const { vouchers: vouchersTable } = await import("../drizzle/schema.js");
-        return d.insert(vouchersTable).values(input as any);
+                return d.insert(vouchersTable).values(input as any);
+      }),
+    update: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        code: z.string().optional(),
+        type: z.enum(["discount_percent", "discount_amount", "free_shipping"]).optional(),
+        value: z.number().optional(),
+        minOrderAmount: z.number().optional(),
+        maxDiscount: z.number().optional(),
+        usageLimit: z.number().optional(),
+        description: z.string().optional(),
+        isActive: z.boolean().optional(),
+        productIds: z.array(z.number()).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const d = await db.getDb();
+        if (!d) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        const { vouchers: vouchersTable } = await import("../drizzle/schema.js");
+        const { id, ...rest } = input;
+        return d.update(vouchersTable).set(rest as any).where((await import("drizzle-orm")).eq(vouchersTable.id, id));
+      }),
+    delete: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const d = await db.getDb();
+        if (!d) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        const { vouchers: vouchersTable } = await import("../drizzle/schema.js");
+        return d.delete(vouchersTable).where((await import("drizzle-orm")).eq(vouchersTable.id, input.id));
+      }),
+    toggleActive: adminProcedure
+      .input(z.object({ id: z.number(), isActive: z.boolean() }))
+      .mutation(async ({ input }) => {
+        const d = await db.getDb();
+        if (!d) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        const { vouchers: vouchersTable } = await import("../drizzle/schema.js");
+        return d.update(vouchersTable).set({ isActive: input.isActive }).where((await import("drizzle-orm")).eq(vouchersTable.id, input.id));
       }),
   }),
-
   // ─── Flash Sales ────────────────────────────────────────────────────────────
   flashSales: router({
     active: publicProcedure.query(() => db.getActiveFlashSales()),

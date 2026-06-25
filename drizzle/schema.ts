@@ -160,10 +160,10 @@ export const vouchers = mysqlTable("vouchers", {
   isActive: boolean("isActive").default(true).notNull(),
   startDate: timestamp("startDate"),
   endDate: timestamp("endDate"),
-  description: text("description"),
+    description: text("description"),
+  productIds: json("productIds").$type<number[]>().default([]),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
-
 export type Voucher = typeof vouchers.$inferSelect;
 
 // ─── Flash Sales ──────────────────────────────────────────────────────────────
