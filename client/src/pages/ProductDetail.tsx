@@ -115,6 +115,7 @@ export default function ProductDetail() {
   const avgRating = Number(product.rating ?? 0);
 
   return (
+    <>
     <div className="min-h-screen bg-[#f5f5f5]">
       {/* Top nav bar */}
       <div className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-100">
@@ -523,8 +524,9 @@ export default function ProductDetail() {
             </Button>
           </div>
         </div>
-        <Footer />
       </div>
     </div>
+    <Footer />
+    </>
   );
 }
