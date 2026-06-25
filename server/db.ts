@@ -387,3 +387,58 @@ export async function updateSheetsSyncConfig(data: any) {
   }
   return db.insert(sheetsSyncConfig).values(data);
 }
+
+// ─── Reviews ─────────────────────────────────────────────────────────────────
+export async function getAdminReviews(opts: { status?: string }) {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select({
+    id: productReviews.id,
+    productId: productReviews.productId,
+    rating: productReviews.rating,
+    reviewerName: productReviews.customerName,
+    content: productReviews.comment,
+    status: productReviews.isApproved,
+    createdAt: productReviews.createdAt,
+    productName: products.name,
+  })
+    .from(productReviews)
+    .leftJoin(products, eq(products.id, productReviews.productId))
+    .orderBy(desc(productReviews.createdAt));
+  // Map isApproved boolean to status string for UI
+  const mapped = rows.map((r) => ({
+    ...r,
+    status: r.status === true ? "approved" : r.status === false ? "rejected" : "pending",
+  }));
+  if (opts.status === "approved") return mapped.filter((r) => r.status === "approved");
+  if (opts.status === "rejected") return mapped.filter((r) => r.status === "rejected");
+  if (opts.status === "pending") return mapped.filter((r) => r.status === "pending");
+  return mapped;
+}
+
+export async function updateReviewStatus(id: number, status: string) {
+  const db = await getDb();
+  if (!db) return;
+  const isApproved = status === "approved" ? true : status === "rejected" ? false : null;
+  await db.update(productReviews).set({ isApproved: isApproved as any }).where(eq(productReviews.id, id));
+}
+
+export async function createReview(data: {
+  productId: number;
+  rating: number;
+  title?: string;
+  content?: string;
+  reviewerName?: string;
+  reviewerEmail?: string;
+}) {
+  const db = await getDb();
+  if (!db) return null;
+  const [result] = await db.insert(productReviews).values({
+    productId: data.productId,
+    customerName: data.reviewerName ?? "Khách hàng",
+    rating: data.rating,
+    comment: data.content ?? null,
+    isApproved: false,
+  });
+  return result;
+}

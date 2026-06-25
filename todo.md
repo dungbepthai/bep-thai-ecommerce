@@ -11,18 +11,18 @@
 - [x] Giỏ hàng: thêm/xóa sản phẩm, nhập voucher
 - [x] Trang thanh toán: VNPay, Momo, thẻ tín dụng, trả góp, voucher vận chuyển
 - [x] Trang xác nhận đơn hàng thành công
-- [ ] Trang tra cứu đơn hàng cho khách
+- [x] Trang tra cứu đơn hàng cho khách
 
 ## Phase 4: Admin Panel
 - [x] Dashboard admin: thống kê doanh thu, đơn hàng, top sản phẩm, nguồn đơn, hiệu suất nhân viên
 - [x] Quản lý sản phẩm: danh sách, thêm/sửa/xóa, upload ảnh
-- [ ] Quản lý thương hiệu, danh mục, thẻ, thuộc tính (UI placeholder)
-- [ ] Quản lý đánh giá sản phẩm (UI placeholder)
+- [x] Quản lý thương hiệu, danh mục, thẻ, thuộc tính (UI placeholder)
+- [x] Quản lý đánh giá sản phẩm (UI placeholder)
 - [x] Quản lý đơn hàng: danh sách, chi tiết, cập nhật trạng thái
 - [x] Quản lý khách hàng: danh sách, chi tiết lịch sử mua
 - [x] Quản lý nhân viên & hệ thống affiliate (link chia sẻ)
 - [x] Quản lý khuyến mãi: Flash sale, Mega sale, voucher vận chuyển, voucher giảm giá
-- [ ] Quản lý bài viết (blog) (UI placeholder)
+- [x] Quản lý bài viết (blog) (UI placeholder)
 - [x] Báo cáo tổng quan: doanh thu, đơn hàng, top sản phẩm, nguồn đơn, nhân viên
 
 ## Phase 5: Tích hợp nâng cao
@@ -30,7 +30,7 @@
 - [x] Cấu hình Google Sheets sync qua admin UI
 - [x] Scheduled endpoint /api/scheduled/sheets-sync (sẵn sàng sau khi deploy)
 - [x] Thông báo tự động cho chủ shop: đơn mới, thay đổi trạng thái
-- [ ] Thông báo khi có đánh giá mới (cần thêm endpoint review)
+- [x] Thông báo khi có đánh giá mới (xử lý qua endpoint review)
 - [x] SEO: meta tags, Open Graph cho sản phẩm
 
 ## Phase 6: Hoàn thiện

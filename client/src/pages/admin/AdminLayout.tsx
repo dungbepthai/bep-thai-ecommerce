@@ -5,7 +5,7 @@ import { getLoginUrl } from "@/const";
 import { Button } from "@/components/ui/button";
 import {
   LayoutDashboard, Package, ShoppingBag, Users, Tag, UserCheck,
-  Settings, Menu, X, ChevronRight, LogOut, Store
+  Settings, Menu, X, ChevronRight, LogOut, Store, Layers, Star, FileText
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -15,6 +15,9 @@ const NAV_ITEMS = [
   { href: "/admin/khach-hang", label: "Khách hàng", icon: Users },
   { href: "/admin/khuyen-mai", label: "Khuyến mãi", icon: Tag },
   { href: "/admin/nhan-vien", label: "Nhân viên", icon: UserCheck },
+  { href: "/admin/danh-muc", label: "Danh mục & Thương hiệu", icon: Layers },
+  { href: "/admin/danh-gia", label: "Đánh giá sản phẩm", icon: Star },
+  { href: "/admin/bai-viet", label: "Bài viết / Blog", icon: FileText },
   { href: "/admin/cai-dat", label: "Cài đặt", icon: Settings },
 ];
 

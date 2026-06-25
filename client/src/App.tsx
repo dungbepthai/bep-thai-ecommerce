@@ -9,6 +9,7 @@ import ProductDetail from "./pages/ProductDetail";
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrderSuccess from "./pages/OrderSuccess";
+import OrderLookup from "./pages/OrderLookup";
 import ProductsPage from "./pages/ProductsPage";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -18,6 +19,9 @@ import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminPromotions from "./pages/admin/AdminPromotions";
 import AdminStaff from "./pages/admin/AdminStaff";
 import AdminSettings from "./pages/admin/AdminSettings";
+import AdminCatalog from "./pages/admin/AdminCatalog";
+import AdminReviews from "./pages/admin/AdminReviews";
+import AdminBlog from "./pages/admin/AdminBlog";
 
 function Router() {
   return (
@@ -29,6 +33,7 @@ function Router() {
       <Route path="/gio-hang" component={CartPage} />
       <Route path="/thanh-toan" component={CheckoutPage} />
       <Route path="/dat-hang-thanh-cong/:code" component={OrderSuccess} />
+      <Route path="/tra-cuu-don-hang" component={OrderLookup} />
 
       {/* Admin */}
       <Route path="/admin" component={() => <AdminLayout><AdminDashboard /></AdminLayout>} />
@@ -38,6 +43,9 @@ function Router() {
       <Route path="/admin/khuyen-mai" component={() => <AdminLayout><AdminPromotions /></AdminLayout>} />
       <Route path="/admin/nhan-vien" component={() => <AdminLayout><AdminStaff /></AdminLayout>} />
       <Route path="/admin/cai-dat" component={() => <AdminLayout><AdminSettings /></AdminLayout>} />
+      <Route path="/admin/danh-muc" component={() => <AdminLayout><AdminCatalog /></AdminLayout>} />
+      <Route path="/admin/danh-gia" component={() => <AdminLayout><AdminReviews /></AdminLayout>} />
+      <Route path="/admin/bai-viet" component={() => <AdminLayout><AdminBlog /></AdminLayout>} />
 
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />

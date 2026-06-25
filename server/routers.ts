@@ -313,6 +313,36 @@ export const appRouter = router({
       .query(({ input }) => db.getPosts({ ...input })),
   }),
 
+  // ─── Reviews ───────────────────────────────────────────────────────────────
+  reviews: router({
+    adminList: adminProcedure
+      .input(z.object({ status: z.enum(["pending","approved","rejected"]).optional() }).optional())
+      .query(({ input }) => db.getAdminReviews(input ?? {})),
+    updateStatus: adminProcedure
+      .input(z.object({ id: z.number(), status: z.enum(["pending","approved","rejected"]) }))
+      .mutation(async ({ input }) => {
+        await db.updateReviewStatus(input.id, input.status);
+        return { success: true };
+      }),
+    create: publicProcedure
+      .input(z.object({
+        productId: z.number(),
+        rating: z.number().min(1).max(5),
+        title: z.string().optional(),
+        content: z.string().optional(),
+        reviewerName: z.string().optional(),
+        reviewerEmail: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const review = await db.createReview(input);
+        await notifyOwner({
+          title: "Đánh giá sản phẩm mới",
+          content: `Sản phẩm #${input.productId} vừa nhận được đánh giá ${input.rating}⭐ từ ${input.reviewerName ?? "khách hàng"}.`,
+        });
+        return review;
+      }),
+  }),
+
   // ─── Settings ───────────────────────────────────────────────────────────────
   settings: router({
     getPixels: adminProcedure.query(() => db.getPixelSettings()),
