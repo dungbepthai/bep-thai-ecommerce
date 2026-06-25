@@ -109,6 +109,7 @@ export const appRouter = router({
         categoryId: z.number().optional(),
         brandId: z.number().optional(),
         attributes: z.record(z.string(), z.string()).optional(),
+        videoUrls: z.array(z.string()).optional(),
       }))
       .mutation(({ input: { id, ...data } }) => db.updateProduct(id, data)),
 

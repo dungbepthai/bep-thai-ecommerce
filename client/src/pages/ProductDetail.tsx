@@ -434,6 +434,54 @@ export default function ProductDetail() {
           </button>
         </div>
 
+        {/* ── SECTION: Video nhà sáng tạo ── */}
+        {Array.isArray(product.videoUrls) && product.videoUrls.length > 0 && (
+          <div className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
+            <h2 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <svg viewBox="0 0 24 24" className="w-4 h-4 fill-black"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.76a4.85 4.85 0 01-1.01-.07z"/></svg>
+              Video từ nhà sáng tạo
+            </h2>
+            <div className="space-y-3">
+              {(product.videoUrls as string[]).map((url, idx) => {
+                // Extract video ID for long-form URLs
+                const idMatch = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
+                const videoId = idMatch?.[1];
+                return (
+                  <div key={idx} className="rounded-xl overflow-hidden border border-gray-100 bg-gray-50">
+                    {videoId ? (
+                      <div className="relative" style={{ paddingBottom: '177.78%' }}>
+                        <iframe
+                          src={`https://www.tiktok.com/embed/v2/${videoId}`}
+                          className="absolute inset-0 w-full h-full"
+                          allowFullScreen
+                          allow="autoplay; encrypted-media"
+                          style={{ border: 'none' }}
+                        />
+                      </div>
+                    ) : (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 p-3 hover:bg-gray-100 transition-colors"
+                      >
+                        <div className="w-10 h-10 rounded-lg bg-black flex items-center justify-center flex-shrink-0">
+                          <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.76a4.85 4.85 0 01-1.01-.07z"/></svg>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-800">Xem video TikTok</p>
+                          <p className="text-xs text-gray-400 truncate">{url}</p>
+                        </div>
+                        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-gray-400 stroke-2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* ── SECTION: Đề xuất ── */}
         <div ref={relatedRef} className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
           <h2 className="text-sm font-bold text-gray-800 mb-3">Có thể bạn cũng thích</h2>

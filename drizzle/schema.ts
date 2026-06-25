@@ -90,6 +90,7 @@ export const products = mysqlTable("products", {
   metaDescription: text("metaDescription"),
   tags: json("tags").$type<string[]>().default([]),
   attributes: json("attributes").$type<Record<string, string>>().default({}),
+  videoUrls: json("video_urls").$type<string[]>().default([]),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

@@ -60,3 +60,10 @@
 - [x] Seed 6 bài viết chính sách mặc định (vận chuyển, kiểm hàng, bảo mật, bảo hành, đổi trả, thanh toán)
 - [x] Trang hiển thị bài viết/chính sách (/bai-viet/:slug)
 - [x] Tích hợp footer vào Home (các trang khác đã có footer riêng)
+
+## Video TikTok nhà sáng tạo (bổ sung)
+- [x] Thêm cột video_urls (JSON array) vào bảng products trong DB
+- [x] Thêm API endpoint cập nhật video_urls cho sản phẩm
+- [x] Admin: thêm UI nhập/xóa link TikTok trong trang chỉnh sửa sản phẩm
+- [x] Storefront: hiển thị video TikTok nhúng trong ProductDetail (phần ảnh/video nhà sáng tạo)
+- [x] Hỗ trợ extract TikTok video ID từ link đầy đủ
