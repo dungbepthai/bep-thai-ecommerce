@@ -204,6 +204,45 @@ export const appRouter = router({
   flashSales: router({
     active: publicProcedure.query(() => db.getActiveFlashSales()),
     adminList: adminProcedure.query(() => db.getFlashSales()),
+    create: adminProcedure
+      .input(z.object({
+        name: z.string().min(1),
+        type: z.enum(["flash_sale", "mega_sale"]).default("flash_sale"),
+        discountPercent: z.number().min(1).max(99),
+        startDate: z.string(),
+        endDate: z.string(),
+        isActive: z.boolean().default(true),
+        productIds: z.array(z.number()).default([]),
+      }))
+      .mutation(async ({ input }) => {
+        return db.createFlashSale({
+          ...input,
+          startDate: new Date(input.startDate),
+          endDate: new Date(input.endDate),
+        });
+      }),
+    update: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().min(1).optional(),
+        type: z.enum(["flash_sale", "mega_sale"]).optional(),
+        discountPercent: z.number().min(1).max(99).optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        isActive: z.boolean().optional(),
+        productIds: z.array(z.number()).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, startDate, endDate, ...rest } = input;
+        return db.updateFlashSale(id, {
+          ...rest,
+          ...(startDate ? { startDate: new Date(startDate) } : {}),
+          ...(endDate ? { endDate: new Date(endDate) } : {}),
+        });
+      }),
+    delete: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => db.deleteFlashSale(input.id)),
   }),
 
   // ─── Orders ─────────────────────────────────────────────────────────────────
@@ -562,3 +601,4 @@ export const appRouter = router({
 });
 
 export type AppRouter = typeof appRouter;
+

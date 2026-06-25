@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { useAuth } from "@/_core/hooks/useAuth";
-import { getLoginUrl } from "@/const";
+
 import { Button } from "@/components/ui/button";
 import {
   LayoutDashboard, Package, ShoppingBag, Users, Tag, UserCheck,
@@ -24,8 +23,6 @@ const NAV_ITEMS = [
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [location, setLocation] = useLocation();
-  const { user, loading, isAuthenticated, logout } = useAuth();
-
   // Đọc cookie bt_admin (đăng nhập username/password)
   const btAdmin = (() => {
     try {
@@ -34,27 +31,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     } catch { return null; }
   })();
 
-  const isAdminLoggedIn = btAdmin?.role === 'admin' || (isAuthenticated && user?.role === 'admin');
-  const adminName = btAdmin?.fullName ?? user?.name ?? 'Admin';
+  const adminName = btAdmin?.fullName ?? 'Admin';
 
   const handleAdminLogout = () => {
-    if (btAdmin) {
-      document.cookie = 'bt_admin=; path=/; max-age=0';
-      setLocation('/admin/dang-nhap');
-    } else {
-      logout();
-    }
+    document.cookie = 'bt_admin=; path=/; max-age=0';
+    setLocation('/admin/dang-nhap');
   };
 
-  if (loading && !btAdmin) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
-      </div>
-    );
-  }
-
-  if (!isAdminLoggedIn) {
+  if (!btAdmin) {
     setLocation('/admin/dang-nhap');
     return null;
   }
@@ -109,7 +93,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-white truncate">{adminName}</p>
-              <p className="text-xs text-gray-400 truncate">{btAdmin ? btAdmin.username : (user?.email ?? '')}</p>
+              <p className="text-xs text-gray-400 truncate">{btAdmin?.username ?? ''}</p>
             </div>
             <button onClick={handleAdminLogout} className="text-gray-400 hover:text-white transition-colors p-1" title="Đăng xuất">
               <LogOut className="w-4 h-4" />

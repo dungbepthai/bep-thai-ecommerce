@@ -639,3 +639,33 @@ export async function listAdminAccounts() {
   if (!db) return [];
   return db.select({ id: adminAccounts.id, username: adminAccounts.username, fullName: adminAccounts.fullName, isActive: adminAccounts.isActive, createdAt: adminAccounts.createdAt }).from(adminAccounts).orderBy(adminAccounts.createdAt);
 }
+
+// ─── Flash Sales CRUD ─────────────────────────────────────────────────────────
+export async function createFlashSale(data: {
+  name: string; type: "flash_sale" | "mega_sale"; discountPercent: number;
+  startDate: Date; endDate: Date; isActive: boolean; productIds: number[];
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.insert(flashSales).values(data);
+  const [row] = await db.select().from(flashSales).orderBy(desc(flashSales.createdAt)).limit(1);
+  return row;
+}
+
+export async function updateFlashSale(id: number, data: Partial<{
+  name: string; type: "flash_sale" | "mega_sale"; discountPercent: number;
+  startDate: Date; endDate: Date; isActive: boolean; productIds: number[];
+}>) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.update(flashSales).set(data).where(eq(flashSales.id, id));
+  const [row] = await db.select().from(flashSales).where(eq(flashSales.id, id)).limit(1);
+  return row;
+}
+
+export async function deleteFlashSale(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(flashSales).where(eq(flashSales.id, id));
+  return { success: true };
+}
