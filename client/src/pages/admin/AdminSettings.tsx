@@ -15,7 +15,6 @@ export default function AdminSettings() {
   const { data: sheetsConfig, refetch: refetchSheets } = trpc.settings.getSheetsSync.useQuery();
   const [sheetsForm, setSheetsForm] = useState({
     sheetId: "",
-    serviceAccountJson: "",
     syncOrders: true,
     syncCustomers: true,
     syncProducts: true,
@@ -27,7 +26,6 @@ export default function AdminSettings() {
     if (sheetsConfig) {
       setSheetsForm({
         sheetId: sheetsConfig.sheetId ?? "",
-        serviceAccountJson: sheetsConfig.serviceAccountJson ?? "",
         syncOrders: sheetsConfig.syncOrders ?? true,
         syncCustomers: sheetsConfig.syncCustomers ?? true,
         syncProducts: sheetsConfig.syncProducts ?? true,
@@ -52,7 +50,6 @@ export default function AdminSettings() {
   const handleSaveSheets = (e: React.FormEvent) => {
     e.preventDefault();
     if (!sheetsForm.sheetId.trim()) { toast.error("Vui lòng nhập Spreadsheet ID"); return; }
-    if (!sheetsForm.serviceAccountJson.trim()) { toast.error("Vui lòng nhập Service Account JSON"); return; }
     updateSheetsMutation.mutate(sheetsForm);
   };
 
@@ -157,15 +154,9 @@ export default function AdminSettings() {
               <p className="text-xs text-gray-400 mt-1">Lấy từ URL: docs.google.com/spreadsheets/d/<strong>[ID]</strong>/edit</p>
             </div>
 
-            <div>
-              <label className="text-xs font-medium text-gray-600 mb-1.5 block">Service Account JSON *</label>
-              <textarea
-                className={`${inputClass} h-32 resize-none text-xs`}
-                placeholder='{"type": "service_account", "project_id": "...", "private_key": "...", ...}'
-                value={sheetsForm.serviceAccountJson}
-                onChange={(e) => setSheetsForm({ ...sheetsForm, serviceAccountJson: e.target.value })}
-              />
-              <p className="text-xs text-gray-400 mt-1">Dán toàn bộ nội dung file JSON tải từ Google Cloud Console</p>
+            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3 text-xs text-green-700">
+              <CheckCircle className="w-4 h-4 flex-shrink-0" />
+              <span>Kết nối qua tài khoản <strong>dungbepthai@gmail.com</strong> — không cần cấu hình thêm</span>
             </div>
 
             <div className="space-y-2">

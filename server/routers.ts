@@ -502,7 +502,6 @@ export const appRouter = router({
     updateSheetsSync: adminProcedure
       .input(z.object({
         sheetId: z.string().optional(),
-        serviceAccountJson: z.string().optional(),
         syncOrders: z.boolean().optional(),
         syncCustomers: z.boolean().optional(),
         syncProducts: z.boolean().optional(),

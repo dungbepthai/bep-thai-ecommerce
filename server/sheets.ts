@@ -1,55 +1,93 @@
 /**
- * Google Sheets Sync Helper
- * Sử dụng Service Account JSON để ghi dữ liệu vào Google Sheets.
- * Cấu hình qua Admin → Cài đặt → Google Sheets.
+ * Google Sheets Sync Helper — dùng gws CLI (đã xác thực với dungbepthai@gmail.com)
+ * Không cần Service Account JSON. Chỉ cần Spreadsheet ID.
  */
-import { google } from "googleapis";
+import { execSync } from "child_process";
+import { writeFileSync, unlinkSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 
 export interface SheetsSyncConfig {
   sheetId: string;
-  serviceAccountJson: string;
   syncOrders: boolean;
   syncCustomers: boolean;
   syncProducts: boolean;
 }
 
-function getAuth(serviceAccountJson: string) {
-  const credentials = JSON.parse(serviceAccountJson);
-  return new google.auth.GoogleAuth({
-    credentials,
-    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
-  });
+function gwsJson(subcommand: string, params: Record<string, string>, body: object): any {
+  const tmpFile = join(tmpdir(), `gws_body_${Date.now()}.json`);
+  try {
+    writeFileSync(tmpFile, JSON.stringify(body), "utf8");
+    const paramsStr = JSON.stringify(params);
+    const cmd = `gws sheets ${subcommand} --params '${paramsStr}' --json "$(cat ${tmpFile})"`;
+    const out = execSync(cmd, { encoding: "utf8", timeout: 30000, shell: "/bin/bash" });
+    return JSON.parse(out);
+  } catch (err: any) {
+    const msg = (err.stdout ?? err.stderr ?? err.message ?? String(err)).slice(0, 400);
+    throw new Error(`gws error [${subcommand}]: ${msg}`);
+  } finally {
+    try { unlinkSync(tmpFile); } catch (_) {}
+  }
 }
 
-async function ensureSheet(sheets: any, spreadsheetId: string, sheetTitle: string) {
-  const meta = await sheets.spreadsheets.get({ spreadsheetId });
-  const existing = meta.data.sheets?.find((s: any) => s.properties?.title === sheetTitle);
+function gwsGet(subcommand: string, params: Record<string, string>): any {
+  const paramsStr = JSON.stringify(params);
+  try {
+    const out = execSync(`gws sheets ${subcommand} --params '${paramsStr}'`, {
+      encoding: "utf8",
+      timeout: 15000,
+      shell: "/bin/bash",
+    });
+    return JSON.parse(out);
+  } catch (err: any) {
+    const msg = (err.stdout ?? err.stderr ?? err.message ?? String(err)).slice(0, 400);
+    throw new Error(`gws error [${subcommand}]: ${msg}`);
+  }
+}
+
+async function getDefaultSheetTitle(spreadsheetId: string): Promise<string> {
+  const meta = gwsGet("spreadsheets get", { spreadsheetId });
+  const sheets = meta.sheets ?? [];
+  return sheets[0]?.properties?.title ?? "Sheet1";
+}
+
+async function ensureSheet(spreadsheetId: string, sheetTitle: string): Promise<void> {
+  const meta = gwsGet("spreadsheets get", { spreadsheetId });
+  const existing = (meta.sheets ?? []).find((s: any) => s.properties?.title === sheetTitle);
   if (!existing) {
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId,
-      requestBody: {
-        requests: [{ addSheet: { properties: { title: sheetTitle } } }],
-      },
-    });
+    gwsJson(
+      "spreadsheets batchUpdate",
+      { spreadsheetId },
+      { requests: [{ addSheet: { properties: { title: sheetTitle } } }] }
+    );
   }
 }
 
-async function writeSheet(sheets: any, spreadsheetId: string, sheetTitle: string, rows: any[][]) {
-  await ensureSheet(sheets, spreadsheetId, sheetTitle);
+async function writeSheet(spreadsheetId: string, sheetTitle: string, rows: any[][]): Promise<void> {
+  await ensureSheet(spreadsheetId, sheetTitle);
+
   // Clear existing content
-  await sheets.spreadsheets.values.clear({
-    spreadsheetId,
-    range: `${sheetTitle}!A1:ZZ`,
-  });
-  // Write new data
-  if (rows.length > 0) {
-    await sheets.spreadsheets.values.update({
-      spreadsheetId,
-      range: `${sheetTitle}!A1`,
-      valueInputOption: "USER_ENTERED",
-      requestBody: { values: rows },
-    });
+  try {
+    gwsJson(
+      "spreadsheets values clear",
+      { spreadsheetId, range: `${sheetTitle}!A1:ZZ` },
+      {}
+    );
+  } catch (_) {
+    // ignore clear errors
   }
+
+  if (rows.length === 0) return;
+
+  // Write new data
+  gwsJson(
+    "spreadsheets values batchUpdate",
+    { spreadsheetId },
+    {
+      valueInputOption: "USER_ENTERED",
+      data: [{ range: `${sheetTitle}!A1`, values: rows }],
+    }
+  );
 }
 
 export async function syncToSheets(
@@ -59,18 +97,16 @@ export async function syncToSheets(
     customers?: any[];
     products?: any[];
   }
-) {
-  const auth = getAuth(config.serviceAccountJson);
-  const sheets = google.sheets({ version: "v4", auth });
-  const spreadsheetId = config.sheetId;
+): Promise<Record<string, string>> {
+  const { sheetId } = config;
   const results: Record<string, string> = {};
 
   if (config.syncOrders && data.orders) {
-    const header = ["ID", "Mã đơn", "Khách hàng", "SĐT", "Tổng tiền", "Thanh toán", "Trạng thái", "Nguồn", "Ngày tạo"];
+    const header = ["ID", "Ma don", "Khach hang", "SDT", "Tong tien", "Thanh toan", "Trang thai", "Nguon", "Ngay tao"];
     const rows = [
       header,
-      ...data.orders.map(o => [
-        o.id,
+      ...data.orders.map((o) => [
+        String(o.id ?? ""),
         o.orderCode ?? "",
         o.customerName ?? "",
         o.customerPhone ?? "",
@@ -81,16 +117,16 @@ export async function syncToSheets(
         o.createdAt ? new Date(o.createdAt).toLocaleString("vi-VN") : "",
       ]),
     ];
-    await writeSheet(sheets, spreadsheetId, "Đơn hàng", rows);
-    results.orders = `${data.orders.length} đơn`;
+    await writeSheet(sheetId, "Don hang", rows);
+    results.orders = `${data.orders.length} don`;
   }
 
   if (config.syncCustomers && data.customers) {
-    const header = ["ID", "Họ tên", "SĐT", "Email", "Địa chỉ", "Tổng đơn", "Tổng chi tiêu", "Ngày tạo"];
+    const header = ["ID", "Ho ten", "SDT", "Email", "Dia chi", "Tong don", "Tong chi tieu", "Ngay tao"];
     const rows = [
       header,
-      ...data.customers.map(c => [
-        c.id,
+      ...data.customers.map((c) => [
+        String(c.id ?? ""),
         c.name ?? "",
         c.phone ?? "",
         c.email ?? "",
@@ -100,30 +136,52 @@ export async function syncToSheets(
         c.createdAt ? new Date(c.createdAt).toLocaleString("vi-VN") : "",
       ]),
     ];
-    await writeSheet(sheets, spreadsheetId, "Khách hàng", rows);
-    results.customers = `${data.customers.length} khách`;
+    await writeSheet(sheetId, "Khach hang", rows);
+    results.customers = `${data.customers.length} khach`;
   }
 
   if (config.syncProducts && data.products) {
-    const header = ["ID", "Tên sản phẩm", "Slug", "Giá", "Giá gốc", "Danh mục", "Thương hiệu", "Tồn kho", "Đã bán", "Trạng thái"];
+    const header = ["ID", "Ten san pham", "Slug", "Gia", "Gia goc", "Danh muc", "Thuong hieu", "Ton kho", "Da ban", "Trang thai"];
     const rows = [
       header,
-      ...data.products.map(p => [
-        p.id,
+      ...data.products.map((p) => [
+        String(p.id ?? ""),
         p.name ?? "",
         p.slug ?? "",
         Number(p.price ?? 0),
         Number(p.originalPrice ?? 0),
-        p.categoryId ?? "",
-        p.brandId ?? "",
+        String(p.categoryId ?? ""),
+        String(p.brandId ?? ""),
         Number(p.stock ?? 0),
         Number(p.soldCount ?? 0),
-        p.isActive ? "Đang bán" : "Ngừng bán",
+        p.isActive ? "Dang ban" : "Ngung ban",
       ]),
     ];
-    await writeSheet(sheets, spreadsheetId, "Sản phẩm", rows);
-    results.products = `${data.products.length} sản phẩm`;
+    await writeSheet(sheetId, "San pham", rows);
+    results.products = `${data.products.length} san pham`;
   }
 
   return results;
+}
+
+/**
+ * Tạo Spreadsheet mới trong Google Drive của dungbepthai@gmail.com
+ */
+export function createSpreadsheet(title: string): { spreadsheetId: string; spreadsheetUrl: string } {
+  const tmpFile = join(tmpdir(), `gws_create_${Date.now()}.json`);
+  try {
+    writeFileSync(tmpFile, JSON.stringify({ properties: { title } }), "utf8");
+    const out = execSync(`gws sheets spreadsheets create --json "$(cat ${tmpFile})"`, {
+      encoding: "utf8",
+      timeout: 15000,
+      shell: "/bin/bash",
+    });
+    const result = JSON.parse(out);
+    return {
+      spreadsheetId: result.spreadsheetId,
+      spreadsheetUrl: result.spreadsheetUrl ?? `https://docs.google.com/spreadsheets/d/${result.spreadsheetId}/edit`,
+    };
+  } finally {
+    try { unlinkSync(tmpFile); } catch (_) {}
+  }
 }

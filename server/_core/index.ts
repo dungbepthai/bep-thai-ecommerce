@@ -49,9 +49,6 @@ async function startServer() {
       if (!config || !config.isActive || !config.sheetId) {
         return res.json({ ok: true, skipped: "sheets sync not configured" });
       }
-      if (!config.serviceAccountJson) {
-        return res.json({ ok: true, skipped: "service account not configured" });
-      }
       console.log(`[Sheets Sync] Triggered at ${new Date().toISOString()} for sheet: ${config.sheetId}`);
       // Fetch data to sync
       const [orders, customers, products] = await Promise.all([
@@ -62,7 +59,6 @@ async function startServer() {
       const results = await syncToSheets(
         {
           sheetId: config.sheetId,
-          serviceAccountJson: config.serviceAccountJson,
           syncOrders: !!config.syncOrders,
           syncCustomers: !!config.syncCustomers,
           syncProducts: !!config.syncProducts,

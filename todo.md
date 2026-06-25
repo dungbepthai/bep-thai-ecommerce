@@ -69,12 +69,12 @@
 - [x] Hỗ trợ extract TikTok video ID từ link đầy đủ
 
 ## Đăng nhập username/password & Google Sheets sync (bổ sung)
-- [ ] DB: thêm cột username, password_hash vào bảng staff (hoặc bảng riêng)
-- [ ] API: staff.loginWithPassword — xác thực username + password, set session cookie
-- [ ] API: admin.staff.setPassword — admin đặt mật khẩu cho nhân viên
-- [ ] Frontend: cập nhật trang /nhan-vien/dang-nhap thêm tab đăng nhập bằng username/password
-- [ ] Admin Nhân viên: thêm UI đặt username và mật khẩu cho từng nhân viên
-- [ ] Google Sheets: tích hợp Google Sheets API (service account credentials)
-- [ ] Google Sheets: sync sản phẩm (tên, giá, tồn kho, đã bán)
-- [ ] Google Sheets: sync đơn hàng (mã đơn, khách, sản phẩm, tổng tiền, trạng thái)
-- [ ] Admin: nút "Đồng bộ Google Sheets" với trạng thái và thời gian sync gần nhất
+- [x] DB: thêm cột username, password_hash vào bảng staff (hoặc bảng riêng)
+- [x] API: staff.loginWithPassword — xác thực username + password, set session cookie
+- [x] API: admin.staff.setPassword — admin đặt mật khẩu cho nhân viên
+- [x] Frontend: cập nhật trang /nhan-vien/dang-nhap thêm tab đăng nhập bằng username/password
+- [x] Admin Nhân viên: thêm UI đặt username và mật khẩu cho từng nhân viên
+- [x] Google Sheets: tích hợp Google Sheets API (service account credentials)
+- [x] Google Sheets: sync sản phẩm (tên, giá, tồn kho, đã bán)
+- [x] Google Sheets: sync đơn hàng (mã đơn, khách, sản phẩm, tổng tiền, trạng thái)
+- [x] Admin: nút "Đồng bộ Google Sheets" với trạng thái và thời gian sync gần nhất
