@@ -48,9 +48,9 @@
 - [x] Cải thiện màn hình đăng nhập admin với hướng dẫn rõ ràng
 
 ## Portal Nhân viên (bổ sung)
-- [ ] Thêm cột phone và password vào bảng staff
-- [ ] API đăng nhập nhân viên bằng số điện thoại + mã nhân viên
-- [ ] Trang đăng nhập nhân viên (/nhan-vien/dang-nhap)
-- [ ] Portal nhân viên: dashboard hoa hồng, danh sách đơn hàng của mình
-- [ ] Link chia sẻ affiliate cá nhân
-- [ ] Admin có thể xem/quản lý nhân viên từ portal
+- [x] Bảng staff đã có cột phone (kiểm tra thực tế)
+- [x] API đăng nhập nhân viên bằng số điện thoại + mã affiliate
+- [x] Trang đăng nhập nhân viên (/nhan-vien/dang-nhap)
+- [x] Portal nhân viên: dashboard hoa hồng, danh sách đơn hàng của mình
+- [x] Link chia sẻ affiliate cá nhân
+- [x] Admin có thể xem/quản lý nhân viên từ trang /admin/nhan-vien

@@ -1,46 +1,82 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { formatPrice, calcDiscount, getSessionId } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Star, ShoppingCart, ChevronLeft, Share2, Heart, Shield, Truck, RotateCcw, Phone, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  Star, ShoppingCart, ChevronLeft, Share2, Shield, Truck,
+  RotateCcw, Phone, ChevronDown, ChevronUp, Tag, Zap, Package,
+  MessageCircle, Home
+} from "lucide-react";
 import StorefrontHeader from "@/components/StorefrontHeader";
-
-type Tab = "overview" | "reviews" | "description" | "related";
-
-const TAB_LABELS: { key: Tab; label: string }[] = [
-  { key: "overview", label: "Tổng quan" },
-  { key: "reviews", label: "Đánh giá" },
-  { key: "description", label: "Mô tả" },
-  { key: "related", label: "Đề xuất" },
-];
 
 export default function ProductDetail() {
   const { slug } = useParams<{ slug: string }>();
   const [, navigate] = useLocation();
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [qty, setQty] = useState(1);
   const [showFullDesc, setShowFullDesc] = useState(false);
+  const [activeTab, setActiveTab] = useState<"overview" | "reviews" | "description" | "related">("overview");
+  const [selectedImg, setSelectedImg] = useState(0);
   const sessionId = useMemo(() => getSessionId(), []);
 
+  // Section refs for scroll-to
+  const overviewRef = useRef<HTMLDivElement>(null);
+  const reviewsRef = useRef<HTMLDivElement>(null);
+  const descriptionRef = useRef<HTMLDivElement>(null);
+  const relatedRef = useRef<HTMLDivElement>(null);
+
   const { data, isLoading } = trpc.products.bySlug.useQuery({ slug: slug ?? "" }, { enabled: !!slug });
-  const { data: relatedData } = trpc.products.list.useQuery({ limit: 6 });
+  const { data: relatedData } = trpc.products.list.useQuery({ limit: 8 });
 
   const cartUpsert = trpc.cart.upsert.useMutation({
     onSuccess: () => toast.success("Đã thêm vào giỏ hàng!"),
     onError: () => toast.error("Có lỗi xảy ra"),
   });
 
+  // Scroll spy: update active tab based on scroll position
+  useEffect(() => {
+    const handleScroll = () => {
+      const sections = [
+        { key: "related" as const, ref: relatedRef },
+        { key: "description" as const, ref: descriptionRef },
+        { key: "reviews" as const, ref: reviewsRef },
+        { key: "overview" as const, ref: overviewRef },
+      ];
+      for (const { key, ref } of sections) {
+        if (ref.current) {
+          const top = ref.current.getBoundingClientRect().top;
+          if (top <= 120) {
+            setActiveTab(key);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const scrollTo = (ref: React.RefObject<HTMLDivElement | null>, key: typeof activeTab) => {
+    setActiveTab(key);
+    if (ref.current) {
+      const y = ref.current.getBoundingClientRect().top + window.scrollY - 100;
+      window.scrollTo({ top: y, behavior: "smooth" });
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50">
         <StorefrontHeader />
-        <div className="container py-4 space-y-4">
-          <Skeleton className="aspect-square w-full rounded-xl" />
-          <Skeleton className="h-6 w-3/4" />
-          <Skeleton className="h-8 w-1/2" />
+        <div className="space-y-2">
+          <Skeleton className="aspect-square w-full" />
+          <div className="bg-white p-4 space-y-3">
+            <Skeleton className="h-7 w-1/2" />
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-1/3" />
+          </div>
         </div>
       </div>
     );
@@ -62,6 +98,7 @@ export default function ProductDetail() {
   const originalPrice = product.originalPrice ? Number(product.originalPrice) : null;
   const discount = originalPrice ? calcDiscount(originalPrice, price) : 0;
   const attrs = product.attributes as Record<string, string> | null;
+  const imgList = images.length > 0 ? images : [{ id: 0, url: `https://images.unsplash.com/photo-1556911220-bff31c812dba?w=600&q=80`, altText: product.name }];
 
   const handleAddToCart = () => {
     cartUpsert.mutate({ sessionId, productId: product.id, quantity: qty });
@@ -74,117 +111,204 @@ export default function ProductDetail() {
     );
   };
 
+  const avgRating = Number(product.rating ?? 0);
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <StorefrontHeader />
-
-      {/* Back button */}
-      <div className="bg-white px-4 py-2 flex items-center gap-2 border-b border-gray-100">
-        <button onClick={() => navigate("/")} className="flex items-center gap-1 text-gray-500 hover:text-primary transition-colors text-sm">
-          <ChevronLeft className="w-4 h-4" />
-          Trang chủ
-        </button>
-        <span className="text-gray-300">/</span>
-        <span className="text-xs text-gray-400 truncate">{product.name}</span>
-      </div>
-
-      {/* Product Image */}
-      <div className="bg-white">
-        <div className="relative aspect-square overflow-hidden">
-          <img
-            src={images[0]?.url ?? `https://images.unsplash.com/photo-1556911220-bff31c812dba?w=600&q=80`}
-            alt={product.name}
-            className="w-full h-full object-cover"
-          />
-          {discount > 0 && (
-            <div className="absolute top-3 left-3">
-              <span className="badge-sale text-sm px-2 py-1">-{discount}%</span>
-            </div>
-          )}
-          <button className="absolute top-3 right-3 bg-white/80 backdrop-blur-sm rounded-full p-2 shadow">
-            <Share2 className="w-4 h-4 text-gray-600" />
+    <div className="min-h-screen bg-[#f5f5f5]">
+      {/* Top nav bar */}
+      <div className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-100">
+        <div className="flex items-center h-12 px-3 gap-2 max-w-lg mx-auto">
+          <button onClick={() => navigate("/")} className="p-1.5 rounded-full hover:bg-gray-100 transition-colors">
+            <ChevronLeft className="w-5 h-5 text-gray-700" />
           </button>
+          <div className="flex-1 text-sm font-medium text-gray-800 truncate">{product.name}</div>
+          <button className="p-1.5 rounded-full hover:bg-gray-100 transition-colors">
+            <Share2 className="w-4.5 h-4.5 text-gray-600" />
+          </button>
+          <Link href="/gio-hang">
+            <button className="p-1.5 rounded-full hover:bg-gray-100 transition-colors">
+              <ShoppingCart className="w-4.5 h-4.5 text-gray-600" />
+            </button>
+          </Link>
         </div>
-
-        {/* Thumbnail strip */}
-        {images.length > 1 && (
-          <div className="flex gap-2 px-4 py-2 overflow-x-auto">
-            {images.map((img, i) => (
-              <div key={img.id} className={`flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 ${i === 0 ? "border-primary" : "border-gray-200"}`}>
-                <img src={img.url} alt="" className="w-full h-full object-cover" />
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Product Info */}
-      <div className="bg-white mt-2 px-4 py-4">
-        {/* Price */}
-        <div className="flex items-baseline gap-2 mb-2">
-          <span className="text-2xl font-bold text-primary">{formatPrice(price)}</span>
-          {originalPrice && originalPrice > price && (
-            <span className="text-sm text-gray-400 line-through">{formatPrice(originalPrice)}</span>
-          )}
-          {discount > 0 && (
-            <span className="badge-sale">-{discount}%</span>
-          )}
-        </div>
-
-        {/* Name */}
-        <h1 className="text-base font-semibold text-gray-800 leading-snug mb-3">{product.name}</h1>
-
-        {/* Rating & Sold */}
-        <div className="flex items-center gap-3 text-sm text-gray-500 mb-4">
-          <div className="flex items-center gap-1">
-            <div className="flex">
-              {[1,2,3,4,5].map((s) => (
-                <Star key={s} className={`w-3.5 h-3.5 ${s <= Math.round(Number(product.rating ?? 0)) ? "fill-yellow-400 text-yellow-400" : "fill-gray-200 text-gray-200"}`} />
+      <div className="pt-12 pb-24">
+        {/* ── Image Gallery ── */}
+        <div className="bg-white">
+          <div className="relative aspect-square overflow-hidden max-w-lg mx-auto">
+            <img
+              src={imgList[selectedImg]?.url ?? imgList[0]?.url}
+              alt={product.name}
+              className="w-full h-full object-cover"
+            />
+            {discount > 0 && (
+              <div className="absolute top-3 left-3 bg-[#ff2d55] text-white text-xs font-bold px-2 py-1 rounded">
+                -{discount}%
+              </div>
+            )}
+            {discount >= 20 && (
+              <div className="absolute top-3 right-3 bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs font-bold px-2 py-1 rounded flex items-center gap-1">
+                <Zap className="w-3 h-3" /> Flash Sale
+              </div>
+            )}
+            <div className="absolute bottom-3 right-3 bg-black/50 text-white text-xs px-2 py-0.5 rounded-full">
+              {selectedImg + 1}/{imgList.length}
+            </div>
+          </div>
+          {/* Thumbnail strip */}
+          {imgList.length > 1 && (
+            <div className="flex gap-2 px-4 py-2.5 overflow-x-auto max-w-lg mx-auto">
+              {imgList.map((img, i) => (
+                <button
+                  key={img.id}
+                  onClick={() => setSelectedImg(i)}
+                  className={`flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition-all ${i === selectedImg ? "border-[#ff2d55]" : "border-gray-200"}`}
+                >
+                  <img src={img.url} alt="" className="w-full h-full object-cover" />
+                </button>
               ))}
             </div>
-            <span className="font-medium text-gray-700">{Number(product.rating ?? 0).toFixed(1)}</span>
-            <span>({product.reviewCount} đánh giá)</span>
-          </div>
-          <span className="text-gray-300">|</span>
-          <span>Đã bán {product.soldCount}</span>
+          )}
         </div>
 
-        {/* Trust badges */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          {[
-            { icon: <Shield className="w-4 h-4 text-green-500" />, text: "Bảo hành chính hãng" },
-            { icon: <Truck className="w-4 h-4 text-blue-500" />, text: "Lắp đặt tận nơi" },
-            { icon: <RotateCcw className="w-4 h-4 text-orange-500" />, text: "Đổi trả 30 ngày" },
-          ].map((item, i) => (
-            <div key={i} className="flex flex-col items-center text-center gap-1 bg-gray-50 rounded-lg p-2">
-              {item.icon}
-              <span className="text-[10px] text-gray-500 leading-tight">{item.text}</span>
+        {/* ── Price & Name ── */}
+        <div className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
+          {/* Flash sale row */}
+          {discount >= 20 && (
+            <div className="flex items-center justify-between bg-gradient-to-r from-orange-500 to-red-500 rounded-lg px-3 py-2 mb-3">
+              <div className="flex items-center gap-1.5 text-white">
+                <Zap className="w-4 h-4" />
+                <span className="text-sm font-bold">Flash Sale</span>
+              </div>
+              <span className="text-white text-xs opacity-90">Kết thúc sau 03:47:24</span>
             </div>
-          ))}
-        </div>
+          )}
 
-        {/* Quantity */}
-        <div className="flex items-center gap-3 mb-4">
-          <span className="text-sm text-gray-600">Số lượng:</span>
-          <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden">
-            <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-8 h-8 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors">-</button>
-            <span className="w-10 text-center text-sm font-medium">{qty}</span>
-            <button onClick={() => setQty(qty + 1)} className="w-8 h-8 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors">+</button>
+          {/* Price */}
+          <div className="flex items-baseline gap-2 mb-1.5">
+            <span className="text-2xl font-bold text-[#ff2d55]">{formatPrice(price)}</span>
+            {originalPrice && originalPrice > price && (
+              <span className="text-sm text-gray-400 line-through">{formatPrice(originalPrice)}</span>
+            )}
+            {discount > 0 && (
+              <span className="bg-[#ff2d55]/10 text-[#ff2d55] text-xs font-bold px-1.5 py-0.5 rounded">-{discount}%</span>
+            )}
           </div>
-          <span className="text-xs text-gray-400">Còn {product.stock} sản phẩm</span>
-        </div>
-      </div>
 
-      {/* Tabs */}
-      <div className="bg-white mt-2 sticky top-[56px] z-20 border-b border-gray-100">
-        <div className="container">
-          <div className="flex">
-            {TAB_LABELS.map((tab) => (
+          {/* Name */}
+          <h1 className="text-[15px] font-semibold text-gray-800 leading-snug mb-2">{product.name}</h1>
+
+          {/* Rating & Sold */}
+          <div className="flex items-center gap-3 text-xs text-gray-500 mb-3">
+            <div className="flex items-center gap-1">
+              <div className="flex">
+                {[1,2,3,4,5].map((s) => (
+                  <Star key={s} className={`w-3 h-3 ${s <= Math.round(avgRating) ? "fill-yellow-400 text-yellow-400" : "fill-gray-200 text-gray-200"}`} />
+                ))}
+              </div>
+              <span className="font-medium text-gray-700">{avgRating.toFixed(1)}</span>
+              <span>({product.reviewCount})</span>
+            </div>
+            <span className="text-gray-300">|</span>
+            <span>Đã bán {product.soldCount}</span>
+          </div>
+
+          {/* Shipping info */}
+          <div className="border border-gray-100 rounded-xl divide-y divide-gray-50">
+            <div className="flex items-start gap-3 px-3 py-2.5">
+              <Truck className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <div className="flex-1">
+                <div className="text-xs font-medium text-gray-800">Nhận vào 25–26 tháng 6</div>
+                <div className="text-xs text-gray-400">Phí vận chuyển: <span className="line-through">200.000đ</span> <span className="text-blue-600 font-medium">6.000đ</span></div>
+                <div className="text-xs text-blue-600">Giảm 194K phí vận chuyển cho đơn trên 1Tr đ</div>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 px-3 py-2.5">
+              <Shield className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+              <div className="flex-1">
+                <div className="text-xs font-medium text-green-600">Bếp Thái đảm bảo</div>
+                <div className="grid grid-cols-2 gap-x-4 mt-1">
+                  {["Trả hàng không phí", "Hàng thật 100%", "Hoàn tiền tự động", "Hỗ trợ 24/7"].map((t) => (
+                    <div key={t} className="flex items-center gap-1 text-[11px] text-gray-500">
+                      <span className="text-green-500">✓</span> {t}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Voucher & Promotions */}
+          <div className="mt-3 border border-gray-100 rounded-xl px-3 py-2.5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-gray-800">Voucher & khuyến mãi</span>
+              <ChevronDown className="w-4 h-4 text-gray-400" />
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {[
+                { label: "Giảm 10%", sub: "Đơn từ 2tr", color: "bg-red-50 border-red-200 text-red-600" },
+                { label: "Freeship", sub: "Đơn từ 1tr", color: "bg-blue-50 border-blue-200 text-blue-600" },
+                { label: "Giảm 200K", sub: "Đơn từ 3tr", color: "bg-orange-50 border-orange-200 text-orange-600" },
+              ].map((v) => (
+                <div key={v.label} className={`flex-shrink-0 border rounded-lg px-2.5 py-1.5 ${v.color}`}>
+                  <div className="text-xs font-bold">{v.label}</div>
+                  <div className="text-[10px] opacity-75">{v.sub}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Options */}
+          {attrs && Object.keys(attrs).length > 0 && (
+            <div className="mt-3 border border-gray-100 rounded-xl px-3 py-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Package className="w-4 h-4 text-gray-400" />
+                  <span className="text-xs text-gray-600">Có {Object.keys(attrs).length} lựa chọn</span>
+                </div>
+                <ChevronDown className="w-4 h-4 text-gray-400" />
+              </div>
+            </div>
+          )}
+
+          {/* Affiliate commission */}
+          <div className="mt-3 bg-gray-50 rounded-xl px-3 py-2.5 flex items-center gap-2">
+            <Tag className="w-4 h-4 text-[#ff2d55]" />
+            <div>
+              <span className="text-xs font-medium text-gray-700">Kiếm hoa hồng từ mỗi lượt bán</span>
+              <div className="text-xs text-gray-400">Chia sẻ link affiliate để nhận hoa hồng</div>
+            </div>
+          </div>
+
+          {/* Quantity */}
+          <div className="flex items-center gap-3 mt-4">
+            <span className="text-sm text-gray-600">Số lượng:</span>
+            <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden">
+              <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 active:scale-95 transition-all">−</button>
+              <span className="w-10 text-center text-sm font-semibold">{qty}</span>
+              <button onClick={() => setQty(qty + 1)} className="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 active:scale-95 transition-all">+</button>
+            </div>
+            <span className="text-xs text-gray-400">Còn {product.stock} sản phẩm</span>
+          </div>
+        </div>
+
+        {/* ── Sticky Tab Bar ── */}
+        <div className="sticky top-12 z-40 bg-white border-b border-gray-100 shadow-sm mt-2">
+          <div className="flex max-w-lg mx-auto">
+            {[
+              { key: "overview" as const, label: "Tổng quan", ref: overviewRef },
+              { key: "reviews" as const, label: "Đánh giá", ref: reviewsRef },
+              { key: "description" as const, label: "Mô tả", ref: descriptionRef },
+              { key: "related" as const, label: "Đề xuất", ref: relatedRef },
+            ].map((tab) => (
               <button
                 key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => scrollTo(tab.ref, tab.key)}
                 className={`flex-1 py-3 text-xs font-medium border-b-2 transition-all ${
-                  activeTab === tab.key ? "border-primary text-primary" : "border-transparent text-gray-500"
+                  activeTab === tab.key
+                    ? "border-[#ff2d55] text-[#ff2d55]"
+                    : "border-transparent text-gray-500"
                 }`}
               >
                 {tab.label}
@@ -192,63 +316,85 @@ export default function ProductDetail() {
             ))}
           </div>
         </div>
-      </div>
 
-      {/* Tab Content */}
-      <div className="bg-white mt-0.5 px-4 py-4">
-        {activeTab === "overview" && attrs && (
-          <div className="space-y-2">
-            <h3 className="font-semibold text-gray-800 mb-3">Thông số kỹ thuật</h3>
-            {Object.entries(attrs).map(([key, val]) => (
-              <div key={key} className="flex justify-between py-2 border-b border-gray-50 last:border-0">
-                <span className="text-sm text-gray-500">{key}</span>
-                <span className="text-sm font-medium text-gray-800">{val}</span>
+        {/* ── SECTION: Tổng quan (Thông số kỹ thuật) ── */}
+        <div ref={overviewRef} className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
+          <h2 className="text-sm font-bold text-gray-800 mb-3">Thông số kỹ thuật</h2>
+          {attrs && Object.keys(attrs).length > 0 ? (
+            <div className="divide-y divide-gray-50">
+              {Object.entries(attrs).map(([key, val]) => (
+                <div key={key} className="flex justify-between py-2.5">
+                  <span className="text-sm text-gray-500 w-2/5">{key}</span>
+                  <span className="text-sm font-medium text-gray-800 text-right w-3/5">{val}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-400">Đang cập nhật thông số kỹ thuật...</p>
+          )}
+        </div>
+
+        {/* ── SECTION: Đánh giá ── */}
+        <div ref={reviewsRef} className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-bold text-gray-800">Đánh giá của khách hàng ({product.reviewCount})</h2>
+            <button className="text-xs text-[#ff2d55] font-medium">Xem thêm &gt;</button>
+          </div>
+
+          {/* Rating summary */}
+          <div className="flex items-center gap-4 bg-gray-50 rounded-xl p-4 mb-4">
+            <div className="text-center min-w-[60px]">
+              <div className="text-4xl font-bold text-[#ff2d55]">{avgRating.toFixed(1)}</div>
+              <div className="flex justify-center mt-1 gap-0.5">
+                {[1,2,3,4,5].map((s) => (
+                  <Star key={s} className={`w-3 h-3 ${s <= Math.round(avgRating) ? "fill-yellow-400 text-yellow-400" : "fill-gray-200 text-gray-200"}`} />
+                ))}
               </div>
+              <div className="text-[10px] text-gray-400 mt-1">{product.reviewCount} đánh giá</div>
+            </div>
+            <div className="flex-1 space-y-1">
+              {[5,4,3,2,1].map((star) => {
+                const count = reviews.filter((r) => r.rating === star).length;
+                const pct = reviews.length > 0 ? (count / reviews.length) * 100 : 0;
+                return (
+                  <div key={star} className="flex items-center gap-2">
+                    <span className="text-xs w-3 text-gray-500">{star}</span>
+                    <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
+                    <div className="flex-1 bg-gray-200 rounded-full h-1.5">
+                      <div className="bg-yellow-400 h-1.5 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="text-xs text-gray-400 w-4">{count}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Filter chips */}
+          <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
+            {["Có ảnh/video", "5 ★", "4 ★", "3 ★"].map((f) => (
+              <button key={f} className="flex-shrink-0 text-xs border border-gray-200 rounded-full px-3 py-1.5 text-gray-600 hover:border-[#ff2d55] hover:text-[#ff2d55] transition-colors">
+                {f}
+              </button>
             ))}
           </div>
-        )}
 
-        {activeTab === "reviews" && (
+          {/* Review list */}
           <div className="space-y-4">
-            <div className="flex items-center gap-4 bg-gray-50 rounded-xl p-4">
-              <div className="text-center">
-                <div className="text-4xl font-bold text-primary">{Number(product.rating ?? 0).toFixed(1)}</div>
-                <div className="flex justify-center mt-1">
-                  {[1,2,3,4,5].map((s) => (
-                    <Star key={s} className={`w-3 h-3 ${s <= Math.round(Number(product.rating ?? 0)) ? "fill-yellow-400 text-yellow-400" : "fill-gray-200 text-gray-200"}`} />
-                  ))}
-                </div>
-                <div className="text-xs text-gray-400 mt-1">{product.reviewCount} đánh giá</div>
-              </div>
-              <div className="flex-1">
-                {[5,4,3,2,1].map((star) => {
-                  const count = reviews.filter((r) => r.rating === star).length;
-                  const pct = reviews.length > 0 ? (count / reviews.length) * 100 : 0;
-                  return (
-                    <div key={star} className="flex items-center gap-2 mb-1">
-                      <span className="text-xs w-3">{star}</span>
-                      <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
-                      <div className="flex-1 bg-gray-200 rounded-full h-1.5">
-                        <div className="bg-yellow-400 h-1.5 rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                      <span className="text-xs text-gray-400 w-4">{count}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
             {reviews.map((review) => (
               <div key={review.id} className="border-b border-gray-50 pb-4 last:border-0">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#ff2d55] to-orange-400 flex items-center justify-center text-white font-bold text-sm">
                     {review.customerName.charAt(0)}
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium">{review.customerName}</span>
-                      {review.isVerified && <span className="text-[10px] bg-green-100 text-green-600 px-1.5 py-0.5 rounded">Đã mua</span>}
+                      <span className="text-sm font-medium text-gray-800">{review.customerName}</span>
+                      {review.isVerified && (
+                        <span className="text-[10px] bg-green-100 text-green-600 px-1.5 py-0.5 rounded-full">Đã mua</span>
+                      )}
                     </div>
-                    <div className="flex">
+                    <div className="flex gap-0.5 mt-0.5">
                       {[1,2,3,4,5].map((s) => (
                         <Star key={s} className={`w-3 h-3 ${s <= review.rating ? "fill-yellow-400 text-yellow-400" : "fill-gray-200 text-gray-200"}`} />
                       ))}
@@ -259,73 +405,122 @@ export default function ProductDetail() {
               </div>
             ))}
             {reviews.length === 0 && (
-              <p className="text-center text-gray-400 py-8 text-sm">Chưa có đánh giá nào</p>
+              <div className="text-center py-8">
+                <MessageCircle className="w-10 h-10 text-gray-200 mx-auto mb-2" />
+                <p className="text-sm text-gray-400">Chưa có đánh giá nào. Hãy là người đầu tiên!</p>
+              </div>
             )}
           </div>
-        )}
+        </div>
 
-        {activeTab === "description" && (
-          <div>
-            <div
-              className={`prose prose-sm max-w-none text-gray-700 ${!showFullDesc ? "max-h-48 overflow-hidden" : ""}`}
-              dangerouslySetInnerHTML={{ __html: product.description ?? product.shortDescription ?? "Đang cập nhật..." }}
-            />
-            <button
-              onClick={() => setShowFullDesc(!showFullDesc)}
-              className="flex items-center gap-1 text-primary text-sm mt-2 font-medium"
-            >
-              {showFullDesc ? <><ChevronUp className="w-4 h-4" />Thu gọn</> : <><ChevronDown className="w-4 h-4" />Xem thêm</>}
-            </button>
+        {/* ── SECTION: Mô tả ── */}
+        <div ref={descriptionRef} className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
+          <h2 className="text-sm font-bold text-gray-800 mb-3">Mô tả sản phẩm</h2>
+          <div
+            className={`prose prose-sm max-w-none text-gray-700 text-sm leading-relaxed ${!showFullDesc ? "max-h-56 overflow-hidden relative" : ""}`}
+          >
+            {!showFullDesc && (
+              <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent pointer-events-none" />
+            )}
+            <div dangerouslySetInnerHTML={{ __html: product.description ?? product.shortDescription ?? "Đang cập nhật mô tả sản phẩm..." }} />
           </div>
-        )}
+          <button
+            onClick={() => setShowFullDesc(!showFullDesc)}
+            className="flex items-center gap-1 text-[#ff2d55] text-sm mt-3 font-medium mx-auto"
+          >
+            {showFullDesc ? <><ChevronUp className="w-4 h-4" />Thu gọn</> : <><ChevronDown className="w-4 h-4" />Xem thêm</>}
+          </button>
+        </div>
 
-        {activeTab === "related" && (
+        {/* ── SECTION: Đề xuất ── */}
+        <div ref={relatedRef} className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
+          <h2 className="text-sm font-bold text-gray-800 mb-3">Có thể bạn cũng thích</h2>
           <div className="grid grid-cols-2 gap-2.5">
-            {(relatedData?.items ?? []).filter((p) => p.id !== product.id).slice(0, 4).map((p) => (
-              <Link key={p.id} href={`/san-pham/${p.slug}`}>
-                <div className="bg-gray-50 rounded-xl overflow-hidden border border-gray-100">
-                  <div className="aspect-square bg-gray-200 overflow-hidden">
-                    <img src={`https://images.unsplash.com/photo-1556911220-bff31c812dba?w=300&q=80&sig=${p.id}`} alt={p.name} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-2">
-                    <p className="text-xs text-gray-700 line-clamp-2 mb-1">{p.name}</p>
-                    <span className="text-sm font-bold text-primary">{formatPrice(Number(p.price))}</span>
-                  </div>
-                </div>
-              </Link>
-            ))}
+            {(relatedData?.items ?? [])
+              .filter((p) => p.id !== product.id)
+              .slice(0, 6)
+              .map((p) => {
+                const pPrice = Number(p.price);
+                const pOriginal = p.originalPrice ? Number(p.originalPrice) : null;
+                const pDiscount = pOriginal ? calcDiscount(pOriginal, pPrice) : 0;
+                return (
+                  <Link key={p.id} href={`/san-pham/${p.slug}`}>
+                    <div className="bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-md transition-shadow">
+                      <div className="relative aspect-square bg-gray-100 overflow-hidden">
+                        <img
+                          src={`https://images.unsplash.com/photo-1556911220-bff31c812dba?w=300&q=80&sig=${p.id}`}
+                          alt={p.name}
+                          className="w-full h-full object-cover"
+                        />
+                        {pDiscount > 0 && (
+                          <span className="absolute top-1.5 left-1.5 bg-[#ff2d55] text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            -{pDiscount}%
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-2">
+                        <p className="text-xs text-gray-700 line-clamp-2 mb-1 leading-snug">{p.name}</p>
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-sm font-bold text-[#ff2d55]">{formatPrice(pPrice)}</span>
+                          {pOriginal && pOriginal > pPrice && (
+                            <span className="text-[10px] text-gray-400 line-through">{formatPrice(pOriginal)}</span>
+                          )}
+                        </div>
+                        {p.soldCount > 0 && (
+                          <div className="text-[10px] text-gray-400 mt-0.5">Đã bán {p.soldCount}</div>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
           </div>
-        )}
+        </div>
+
+        {/* ── Contact ── */}
+        <div className="bg-white mt-2 px-4 py-3 max-w-lg mx-auto">
+          <a href="tel:0966388746" className="flex items-center gap-2 text-[#ff2d55] font-medium text-sm">
+            <Phone className="w-4 h-4" />
+            Gọi tư vấn: 0966.388.746
+          </a>
+        </div>
       </div>
 
-      {/* Contact */}
-      <div className="bg-white mt-2 px-4 py-3">
-        <a href="tel:0966388746" className="flex items-center gap-2 text-primary font-medium text-sm">
-          <Phone className="w-4 h-4" />
-          Gọi tư vấn: 0966.388.746
-        </a>
-      </div>
-
-      {/* Bottom CTA */}
-      <div className="h-20" />
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 px-4 py-3">
-        <div className="container flex gap-3">
-          <Button
-            variant="outline"
-            className="flex-1 border-primary text-primary hover:bg-primary/5"
-            onClick={handleAddToCart}
-            disabled={cartUpsert.isPending}
-          >
-            <ShoppingCart className="w-4 h-4 mr-1.5" />
-            Thêm vào giỏ
-          </Button>
-          <Button
-            className="flex-1 bg-primary hover:bg-primary/90 text-white"
-            onClick={handleBuyNow}
-            disabled={cartUpsert.isPending}
-          >
-            Mua ngay
-          </Button>
+      {/* ── Fixed Bottom CTA ── */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50">
+        <div className="max-w-lg mx-auto px-4 py-3">
+          <div className="flex gap-2">
+            {/* Home icon */}
+            <Link href="/">
+              <button className="flex flex-col items-center justify-center w-12 h-12 border border-gray-200 rounded-xl text-gray-500 hover:bg-gray-50 transition-colors">
+                <Home className="w-4 h-4" />
+                <span className="text-[9px] mt-0.5">Cửa hàng</span>
+              </button>
+            </Link>
+            {/* Chat */}
+            <button className="flex flex-col items-center justify-center w-12 h-12 border border-gray-200 rounded-xl text-gray-500 hover:bg-gray-50 transition-colors">
+              <MessageCircle className="w-4 h-4" />
+              <span className="text-[9px] mt-0.5">Chat</span>
+            </button>
+            {/* Add to cart */}
+            <Button
+              variant="outline"
+              className="flex-1 border-[#ff2d55] text-[#ff2d55] hover:bg-[#ff2d55]/5 h-12 rounded-xl font-semibold"
+              onClick={handleAddToCart}
+              disabled={cartUpsert.isPending}
+            >
+              <ShoppingCart className="w-4 h-4 mr-1.5" />
+              Thêm vào giỏ
+            </Button>
+            {/* Buy now */}
+            <Button
+              className="flex-1 bg-[#ff2d55] hover:bg-[#e0264c] text-white h-12 rounded-xl font-semibold active:scale-[0.98] transition-all"
+              onClick={handleBuyNow}
+              disabled={cartUpsert.isPending}
+            >
+              Mua ngay
+            </Button>
+          </div>
         </div>
       </div>
     </div>
