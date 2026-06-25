@@ -355,6 +355,15 @@ export const appRouter = router({
         return { success: true };
       }),
 
+    // Admin xem chi tiết đơn hàng kèm items
+    detail: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const order = await db.getOrderById(input.id);
+        if (!order) throw new TRPCError({ code: "NOT_FOUND" });
+        const items = await db.getOrderItems(input.id);
+        return { order, items };
+      }),
     // Khách hàng tra cứu đơn hàng theo số điện thoại
     byPhone: publicProcedure
       .input(z.object({ phone: z.string().min(9) }))
@@ -515,6 +524,10 @@ export const appRouter = router({
     byId: adminProcedure
       .input(z.object({ id: z.number() }))
       .query(({ input }) => db.getCustomerById(input.id)),
+    // Lịch sử đơn hàng của khách theo số điện thoại
+    orderHistory: adminProcedure
+      .input(z.object({ phone: z.string() }))
+      .query(({ input }) => db.getOrdersByPhone(input.phone)),
   }),
 
   // ─── Staff ──────────────────────────────────────────────────────────────────
