@@ -270,6 +270,16 @@ export const posts = mysqlTable("posts", {
 
 export type Post = typeof posts.$inferSelect;
 
+// ─── Post Products (tag sản phẩm vào bài viết) ────────────────────────────────
+export const postProducts = mysqlTable("post_products", {
+  id: int("id").autoincrement().primaryKey(),
+  postId: int("post_id").notNull(),
+  productId: int("product_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type PostProduct = typeof postProducts.$inferSelect;
+
 // ─── Pixel Settings ───────────────────────────────────────────────────────────
 export const pixelSettings = mysqlTable("pixel_settings", {
   id: int("id").autoincrement().primaryKey(),

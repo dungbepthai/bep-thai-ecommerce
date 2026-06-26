@@ -945,6 +945,32 @@ export const appRouter = router({
         if (!post) throw new TRPCError({ code: "NOT_FOUND" });
         return post;
       }),
+
+    // Gắn/gỡ sản phẩm khỏi bài viết
+    getPostProducts: adminProcedure
+      .input(z.object({ postId: z.number() }))
+      .query(async ({ input }) => db.getPostProducts(input.postId)),
+
+    setPostProducts: adminProcedure
+      .input(z.object({ postId: z.number(), productIds: z.array(z.number()) }))
+      .mutation(async ({ input }) => {
+        await db.setPostProducts(input.postId, input.productIds);
+        return { ok: true };
+      }),
+
+    // Lấy bài viết gắn với sản phẩm (public)
+    getByProduct: publicProcedure
+      .input(z.object({ productId: z.number() }))
+      .query(async ({ input }) => db.getProductPosts(input.productId)),
+  }),
+
+  // ─── Blog Categories (public) ─────────────────────────────────────────────────
+  blogCategories: router({
+    list: publicProcedure.query(async () => {
+      // Return distinct categories from published posts
+      const result = await db.getBlogCategories();
+      return result;
+    }),
   }),
 });
 

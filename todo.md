@@ -176,3 +176,11 @@
 - [x] Trang /blog/:slug: chi tiết bài viết với SEO meta tags động
 - [x] Thêm link Blog vào navigation header storefront
 - [x] Nhập sẵn 20 bài SEO Fudeer T8 Turbo theo lịch đăng (27/6 - 1/7/2026)
+
+## Blog nâng cao: chủ đề + tag sản phẩm (bổ sung)
+- [x] Sửa lỗi Blog trống: fix timezone publishedAt dùng SQL NOW() thay vì new Date()
+- [x] Thêm phân loại chủ đề (9 chủ đề) vào Blog công khai và Admin Blog
+- [x] Thêm bảng post_products: gắn tag sản phẩm vào bài viết
+- [x] API: blog.getPostProducts, blog.setPostProducts, blog.getByProduct
+- [x] Admin Blog: UI gắn/gỡ sản phẩm khỏi bài viết (nút tag icon)
+- [x] Trang chi tiết sản phẩm: hiển thị bài viết liên quan phía trước video nhà sáng tạo

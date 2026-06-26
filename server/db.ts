@@ -6,7 +6,7 @@ import {
   brands, categories, tags,
   customers, orders, orderItems,
   vouchers, flashSales, staff,
-  posts, pixelSettings, sheetsSyncConfig, cartItems, adminAccounts,
+  posts, postProducts, pixelSettings, sheetsSyncConfig, cartItems, adminAccounts,
   affiliateLinks, affiliateClicks, systemConfig,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -878,10 +878,11 @@ export async function getBlogPosts({ page = 1, limit = 12, category }: { page?: 
   const db = await getDb();
   if (!db) return { posts: [], total: 0 };
   const offset = (page - 1) * limit;
-  const now = new Date();
+  // Use SQL NOW() to compare in DB timezone, avoiding Node.js UTC vs DB timezone mismatch
+  const publishedFilter = sql`${posts.publishedAt} <= NOW()`;
   const baseWhere = category
-    ? and(eq(posts.isPublished, true), eq(posts.category, category), lte(posts.publishedAt, now))
-    : and(eq(posts.isPublished, true), lte(posts.publishedAt, now));
+    ? and(eq(posts.isPublished, true), eq(posts.category, category), publishedFilter)
+    : and(eq(posts.isPublished, true), publishedFilter);
   const rows = await db.select().from(posts)
     .where(baseWhere)
     .orderBy(desc(posts.publishedAt))
@@ -952,4 +953,74 @@ export async function getBlogPostById(id: number) {
   if (!db) return null;
   const rows = await db.select().from(posts).where(eq(posts.id, id)).limit(1);
   return rows[0] ?? null;
+}
+
+// ─── Post Products (tag sản phẩm vào bài viết) ────────────────────────────────
+export async function getPostProducts(postId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select({
+    id: postProducts.id,
+    postId: postProducts.postId,
+    productId: postProducts.productId,
+    productName: products.name,
+    productSlug: products.slug,
+    productPrice: products.price,
+  })
+    .from(postProducts)
+    .innerJoin(products, eq(postProducts.productId, products.id))
+    .where(eq(postProducts.postId, postId));
+  return rows;
+}
+
+export async function getProductPosts(productId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const publishedFilter = sql`${posts.publishedAt} <= NOW()`;
+  const rows = await db.select({
+    id: posts.id,
+    title: posts.title,
+    slug: posts.slug,
+    excerpt: posts.excerpt,
+    thumbnail: posts.thumbnail,
+    category: posts.category,
+    publishedAt: posts.publishedAt,
+  })
+    .from(postProducts)
+    .innerJoin(posts, eq(postProducts.postId, posts.id))
+    .where(and(eq(postProducts.productId, productId), eq(posts.isPublished, true), publishedFilter))
+    .orderBy(desc(posts.publishedAt));
+  return rows;
+}
+
+export async function addPostProduct(postId: number, productId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.insert(postProducts).values({ postId, productId }).onDuplicateKeyUpdate({ set: { postId } });
+}
+
+export async function removePostProduct(postId: number, productId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(postProducts).where(and(eq(postProducts.postId, postId), eq(postProducts.productId, productId)));
+}
+
+export async function setPostProducts(postId: number, productIds: number[]) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  // Remove all existing, then insert new
+  await db.delete(postProducts).where(eq(postProducts.postId, postId));
+  if (productIds.length > 0) {
+    await db.insert(postProducts).values(productIds.map((pid) => ({ postId, productId: pid })));
+  }
+}
+
+export async function getBlogCategories() {
+  const db = await getDb();
+  if (!db) return [];
+  const publishedFilter = sql`${posts.publishedAt} <= NOW()`;
+  const rows = await db.selectDistinct({ category: posts.category })
+    .from(posts)
+    .where(and(eq(posts.isPublished, true), publishedFilter));
+  return rows.map((r) => r.category).filter(Boolean) as string[];
 }

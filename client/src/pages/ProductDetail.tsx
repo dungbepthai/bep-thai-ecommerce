@@ -114,6 +114,11 @@ export default function ProductDetail() {
 
   const { data, isLoading } = trpc.products.bySlug.useQuery({ slug: slug ?? "" }, { enabled: !!slug });
   const { data: relatedData } = trpc.products.list.useQuery({ limit: 8 });
+  const product_id = data?.product?.id;
+  const { data: relatedPosts } = trpc.blog.getByProduct.useQuery(
+    { productId: product_id! },
+    { enabled: !!product_id }
+  );
 
   const cartUpsert = trpc.cart.upsert.useMutation({
     onSuccess: () => toast.success("Đã thêm vào giỏ hàng!"),
@@ -563,6 +568,49 @@ export default function ProductDetail() {
             {showFullDesc ? <><ChevronUp className="w-4 h-4" />Thu gọn</> : <><ChevronDown className="w-4 h-4" />Xem thêm</>}
           </button>
         </div>
+
+        {/* ── SECTION: Bài viết liên quan ── */}
+        {relatedPosts && relatedPosts.length > 0 && (
+          <div className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
+            <h2 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2">
+              <span className="w-1 h-4 bg-[#ff2d55] rounded-full inline-block"></span>
+              Bài viết liên quan
+            </h2>
+            <div className="space-y-3">
+              {relatedPosts.map((post) => (
+                <Link key={post.id} href={`/blog/${post.slug}`} className="flex gap-3 group">
+                  {post.thumbnail ? (
+                    <img
+                      src={post.thumbnail}
+                      alt={post.title}
+                      className="w-20 h-16 object-cover rounded-lg flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-20 h-16 bg-gradient-to-br from-red-100 to-orange-100 rounded-lg flex-shrink-0 flex items-center justify-center">
+                      <span className="text-red-300 text-xs">✍️</span>
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-[#ff2d55] font-medium mb-0.5">
+                      {post.category === "may-hut-mui" ? "Máy hút mùi" :
+                       post.category === "danh-gia" ? "Đánh giá sản phẩm" :
+                       post.category === "huong-dan" ? "Hướng dẫn sử dụng" :
+                       post.category ?? "Blog"}
+                    </p>
+                    <h3 className="text-sm font-medium text-gray-800 line-clamp-2 group-hover:text-[#ff2d55] transition-colors leading-snug">
+                      {post.title}
+                    </h3>
+                    {post.publishedAt && (
+                      <p className="text-[11px] text-gray-400 mt-1">
+                        {new Date(post.publishedAt).toLocaleDateString("vi-VN")}
+                      </p>
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ── SECTION: Video nhà sáng tạo ── */}
         {Array.isArray(product.videoUrls) && product.videoUrls.length > 0 && (

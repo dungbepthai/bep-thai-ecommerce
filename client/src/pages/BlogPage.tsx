@@ -5,13 +5,40 @@ import { ChevronLeft, ChevronRight, BookOpen, Calendar, ArrowRight } from "lucid
 import StorefrontHeader from "@/components/StorefrontHeader";
 import Footer from "@/components/Footer";
 
+const BLOG_CATEGORIES = [
+  { value: "may-hut-mui", label: "Máy hút mùi" },
+  { value: "bep-tu", label: "Bếp từ" },
+  { value: "chau-rua", label: "Chậu rửa" },
+  { value: "noi-chao", label: "Nồi chảo" },
+  { value: "huong-dan", label: "Hướng dẫn sử dụng" },
+  { value: "danh-gia", label: "Đánh giá sản phẩm" },
+  { value: "khuyen-mai", label: "Khuyến mãi" },
+  { value: "tin-tuc", label: "Tin tức" },
+  { value: "blog", label: "Blog chung" },
+];
+
+function getCategoryLabel(value: string) {
+  return BLOG_CATEGORIES.find((c) => c.value === value)?.label ?? value;
+}
+
 export default function BlogPage() {
   const [page, setPage] = useState(1);
-  const { data, isLoading } = trpc.blog.list.useQuery({ page, limit: 12 });
+  const [activeCategory, setActiveCategory] = useState<string | undefined>(undefined);
+
+  const { data, isLoading } = trpc.blog.list.useQuery({
+    page,
+    limit: 12,
+    category: activeCategory,
+  });
 
   const posts = data?.posts ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / 12);
+
+  function handleCategoryChange(cat: string | undefined) {
+    setActiveCategory(cat);
+    setPage(1);
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -19,7 +46,7 @@ export default function BlogPage() {
 
       <main className="max-w-5xl mx-auto px-4 py-8">
         {/* Page header */}
-        <div className="mb-8">
+        <div className="mb-6">
           <div className="flex items-center gap-2 text-red-600 text-sm font-medium mb-2">
             <BookOpen className="w-4 h-4" />
             <span>Blog & Kiến thức</span>
@@ -30,6 +57,33 @@ export default function BlogPage() {
           <p className="text-gray-500 mt-2">
             Kiến thức về thiết bị bếp, mẹo sử dụng và đánh giá sản phẩm
           </p>
+        </div>
+
+        {/* Category filter */}
+        <div className="flex gap-2 flex-wrap mb-8 pb-4 border-b border-gray-200">
+          <button
+            onClick={() => handleCategoryChange(undefined)}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+              !activeCategory
+                ? "bg-red-600 text-white border-red-600"
+                : "bg-white text-gray-600 border-gray-300 hover:border-red-400 hover:text-red-600"
+            }`}
+          >
+            Tất cả
+          </button>
+          {BLOG_CATEGORIES.map((cat) => (
+            <button
+              key={cat.value}
+              onClick={() => handleCategoryChange(cat.value)}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                activeCategory === cat.value
+                  ? "bg-red-600 text-white border-red-600"
+                  : "bg-white text-gray-600 border-gray-300 hover:border-red-400 hover:text-red-600"
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
         </div>
 
         {isLoading ? (
@@ -49,7 +103,9 @@ export default function BlogPage() {
           <div className="text-center py-20 text-gray-400">
             <BookOpen className="w-16 h-16 mx-auto mb-4 opacity-30" />
             <p className="text-lg font-medium">Chưa có bài viết nào</p>
-            <p className="text-sm mt-1">Hãy quay lại sau!</p>
+            <p className="text-sm mt-1">
+              {activeCategory ? "Thử chọn chủ đề khác!" : "Hãy quay lại sau!"}
+            </p>
           </div>
         ) : (
           <>
@@ -73,7 +129,7 @@ export default function BlogPage() {
                     )}
                     <div className="md:w-1/2 p-6 flex flex-col justify-center">
                       <span className="text-xs font-medium text-red-600 bg-red-50 px-2 py-0.5 rounded-full w-fit mb-3">
-                        {posts[0].category ?? "Blog"}
+                        {getCategoryLabel(posts[0].category ?? "blog")}
                       </span>
                       <h2 className="text-xl font-bold text-gray-900 group-hover:text-red-600 transition-colors line-clamp-3 mb-3">
                         {posts[0].title}
@@ -118,7 +174,7 @@ export default function BlogPage() {
                     )}
                     <div className="p-4 flex flex-col flex-1">
                       <span className="text-xs font-medium text-red-600 mb-2">
-                        {post.category ?? "Blog"}
+                        {getCategoryLabel(post.category ?? "blog")}
                       </span>
                       <h3 className="font-semibold text-gray-900 group-hover:text-red-600 transition-colors line-clamp-3 flex-1 mb-3">
                         {post.title}
@@ -156,9 +212,7 @@ export default function BlogPage() {
                         key={p}
                         onClick={() => setPage(p)}
                         className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
-                          page === p
-                            ? "bg-red-600 text-white"
-                            : "text-gray-600 hover:bg-gray-100"
+                          page === p ? "bg-red-600 text-white" : "text-gray-600 hover:bg-gray-100"
                         }`}
                       >
                         {p}
