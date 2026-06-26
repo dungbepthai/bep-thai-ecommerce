@@ -12,9 +12,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // Extract TikTok video ID from various URL formats
 function extractTikTokId(url: string): string | null {
-  // https://www.tiktok.com/@user/video/1234567890
-  // https://vm.tiktok.com/XXXXXXX/
-  // https://vt.tiktok.com/XXXXXXX/
   const patterns = [
     /tiktok\.com\/@[^/]+\/video\/(\d+)/,
     /tiktok\.com\/v\/(\d+)/,
@@ -23,12 +20,29 @@ function extractTikTokId(url: string): string | null {
     const m = url.match(p);
     if (m) return m[1];
   }
-  // Short link — return as-is, we'll use oEmbed embed
   return null;
 }
 
-function isValidTikTokUrl(url: string) {
-  return url.includes("tiktok.com") || url.includes("vm.tiktok.com") || url.includes("vt.tiktok.com");
+// Extract YouTube video ID from various URL formats
+function extractYouTubeId(url: string): string | null {
+  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([-\w]+)/);
+  return m ? m[1] : null;
+}
+
+function isValidVideoUrl(url: string) {
+  return (
+    url.includes("tiktok.com") ||
+    url.includes("vm.tiktok.com") ||
+    url.includes("vt.tiktok.com") ||
+    url.includes("youtube.com") ||
+    url.includes("youtu.be")
+  );
+}
+
+function getVideoPlatform(url: string): "tiktok" | "youtube" | "unknown" {
+  if (url.includes("tiktok.com") || url.includes("vm.tiktok.com") || url.includes("vt.tiktok.com")) return "tiktok";
+  if (url.includes("youtube.com") || url.includes("youtu.be")) return "youtube";
+  return "unknown";
 }
 
 export default function AdminProducts() {
@@ -321,8 +335,8 @@ function MediaManager({ product, onSave, isPending }: {
   const addVideo = () => {
     const url = newUrl.trim();
     if (!url) return;
-    if (!isValidTikTokUrl(url)) {
-      setUrlError("Vui lòng nhập link TikTok hợp lệ (tiktok.com, vm.tiktok.com, vt.tiktok.com)");
+    if (!isValidVideoUrl(url)) {
+      setUrlError("Vui lòng nhập link TikTok hoặc YouTube hợp lệ");
       return;
     }
     if (videoUrls.includes(url)) {
@@ -348,7 +362,7 @@ function MediaManager({ product, onSave, isPending }: {
           </TabsTrigger>
           <TabsTrigger value="videos" className="flex-1 gap-1.5">
             <Video className="w-3.5 h-3.5" />
-            Video TikTok
+            Video
           </TabsTrigger>
         </TabsList>
 
@@ -428,14 +442,14 @@ function MediaManager({ product, onSave, isPending }: {
           {/* Add new video */}
           <div>
             <label className="text-xs font-medium text-gray-600 mb-1.5 block">
-              Thêm link video TikTok
+              Thêm link video TikTok / YouTube
             </label>
             <div className="flex gap-2">
               <div className="flex-1 relative">
                 <Link2 className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
                 <input
                   type="url"
-                  placeholder="https://www.tiktok.com/@user/video/..."
+                  placeholder="https://www.tiktok.com/@user/video/... hoặc https://youtu.be/..."
                   value={newUrl}
                   onChange={(e) => { setNewUrl(e.target.value); setUrlError(""); }}
                   onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addVideo())}
@@ -453,7 +467,7 @@ function MediaManager({ product, onSave, isPending }: {
             </div>
             {urlError && <p className="text-xs text-red-500 mt-1">{urlError}</p>}
             <p className="text-xs text-gray-400 mt-1">
-              Hỗ trợ: tiktok.com/@user/video/..., vm.tiktok.com/..., vt.tiktok.com/...
+              Hỗ trợ: TikTok (tiktok.com, vm.tiktok.com) · YouTube (youtube.com/watch?v=, youtu.be, youtube.com/shorts)
             </p>
           </div>
 
@@ -462,22 +476,31 @@ function MediaManager({ product, onSave, isPending }: {
             <div className="rounded-lg border border-dashed border-gray-200 p-5 text-center">
               <Video className="w-7 h-7 mx-auto mb-1.5 text-gray-300" />
               <p className="text-sm text-gray-400">Chưa có video nào</p>
-              <p className="text-xs text-gray-300 mt-0.5">Thêm link TikTok để hiển thị video nhà sáng tạo</p>
+              <p className="text-xs text-gray-300 mt-0.5">Thêm link TikTok hoặc YouTube để hiển thị video nhà sáng tạo</p>
             </div>
           ) : (
             <div className="space-y-2 max-h-52 overflow-y-auto">
               {videoUrls.map((url, idx) => {
-                const videoId = extractTikTokId(url);
+                const platform = getVideoPlatform(url);
+                const ytId = platform === "youtube" ? extractYouTubeId(url) : null;
+                const tkId = platform === "tiktok" ? extractTikTokId(url) : null;
+                const displayId = ytId || tkId;
                 return (
                   <div key={idx} className="flex items-start gap-2 p-2.5 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="w-8 h-8 rounded bg-black flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white">
-                        <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.76a4.85 4.85 0 01-1.01-.07z"/>
-                      </svg>
+                    <div className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 mt-0.5 ${platform === "youtube" ? "bg-red-600" : "bg-black"}`}>
+                      {platform === "youtube" ? (
+                        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white">
+                          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white">
+                          <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.76a4.85 4.85 0 01-1.01-.07z"/>
+                        </svg>
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-gray-700 truncate">{url}</p>
-                      {videoId && <p className="text-xs text-gray-400 mt-0.5">Video ID: {videoId}</p>}
+                      {displayId && <p className="text-xs text-gray-400 mt-0.5">{platform === "youtube" ? "YouTube" : "TikTok"} ID: {displayId}</p>}
                     </div>
                     <button
                       type="button"

@@ -146,3 +146,8 @@
 - [x] Admin Dashboard: bảng "Nguồn đơn từ nhân viên" — xếp hạng theo số đơn + doanh số
 - [x] Portal nhân viên: hiển thị đơn hàng được gán (cross-sell included), nhãn Referral cho đơn last-click
 - [ ] Tạo 3 Heartbeat jobs backup: 12:00, 18:00, 23:00 giờ VN (sau khi deploy)
+
+## Sửa YouTube video upload (bổ sung)
+- [x] Sửa validation trong AdminProducts: chấp nhận youtube.com/watch?v=, youtu.be/, youtube.com/shorts/
+- [x] Cập nhật UI tab Video: đổi tên "Video TikTok" → "Video", hỗ trợ cả TikTok và YouTube
+- [x] Icon hiển thị đúng theo platform (đỏ cho YouTube, đen cho TikTok)
