@@ -1,13 +1,14 @@
 import { trpc } from "@/lib/trpc";
 import { formatPrice, formatNumber } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ShoppingBag, Users, Package, TrendingUp, BarChart2, Award } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
+import { ShoppingBag, Users, Package, TrendingUp, BarChart2, Award, MousePointer, Trophy } from "lucide-react";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 
 const COLORS = ["#e85d04", "#fb8500", "#023e8a", "#0077b6", "#00b4d8"];
 
 export default function AdminDashboard() {
   const { data: stats, isLoading } = trpc.dashboard.stats.useQuery();
+  const { data: affiliateAll } = trpc.affiliate.allStats.useQuery();
 
   if (isLoading) {
     return (
@@ -28,9 +29,13 @@ export default function AdminDashboard() {
   ];
 
   const sourceData = (stats?.sourceStats ?? []).map((s) => ({
-    name: s.source ?? "Trực tiếp",
+    name: s.source === "direct" ? "Trực tiếp" : s.source === "facebook" ? "Facebook" : s.source === "tiktok" ? "TikTok" : s.source === "zalo" ? "Zalo" : s.source ?? "Khác",
     value: Number(s.count),
   }));
+
+  const sortedAffiliate = affiliateAll
+    ? [...affiliateAll].sort((a, b) => b.totalClicks - a.totalClicks).slice(0, 10)
+    : [];
 
   return (
     <div className="space-y-4">
@@ -74,7 +79,35 @@ export default function AdminDashboard() {
         )}
       </div>
 
-      {/* Source Chart */}
+      {/* Xếp hạng Affiliate */}
+      {sortedAffiliate.length > 0 && (
+        <div className="bg-white rounded-xl p-4 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <Trophy className="w-4 h-4 text-yellow-500" />
+            <h2 className="font-semibold text-gray-800">Xếp hạng Affiliate</h2>
+            <span className="ml-auto text-xs text-gray-400">Tổng click</span>
+          </div>
+          <div className="space-y-2.5">
+            {sortedAffiliate.map((s, i) => (
+              <div key={s.staffId} className="flex items-center gap-3">
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
+                  i === 0 ? "bg-yellow-400 text-white" : i === 1 ? "bg-gray-300 text-white" : i === 2 ? "bg-orange-400 text-white" : "bg-gray-100 text-gray-500"
+                }`}>{i + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-gray-700 truncate font-medium">{s.staffName}</p>
+                  <p className="text-xs text-gray-400 font-mono">{s.affiliateCode}</p>
+                </div>
+                <div className="flex items-center gap-1 text-sm font-semibold text-blue-600">
+                  <MousePointer className="w-3.5 h-3.5" />
+                  {formatNumber(s.totalClicks)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Nguồn traffic (affiliate clicks) */}
       {sourceData.length > 0 && (
         <div className="bg-white rounded-xl p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-4">

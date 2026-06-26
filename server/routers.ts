@@ -411,7 +411,7 @@ export const appRouter = router({
         const payload = { id: staffRow.id, name: staffRow.name, phone: staffRow.phone, affiliateCode: staffRow.affiliateCode, commission: staffRow.commission };
         ctx.res.cookie("bt_staff", JSON.stringify(payload), {
           httpOnly: false,
-          maxAge: 60 * 60 * 24 * 7,
+          maxAge: 60 * 60 * 24 * 30, // 30 ngày
           sameSite: "lax",
           path: "/",
         });
@@ -433,7 +433,7 @@ export const appRouter = router({
         const payload = { id: staffRow.id, name: staffRow.name, phone: staffRow.phone, affiliateCode: staffRow.affiliateCode, commission: staffRow.commission, username: staffRow.username };
         ctx.res.cookie("bt_staff", JSON.stringify(payload), {
           httpOnly: false,
-          maxAge: 60 * 60 * 24 * 7,
+          maxAge: 60 * 60 * 24 * 30, // 30 ngày
           sameSite: "lax",
           path: "/",
         });
@@ -466,7 +466,7 @@ export const appRouter = router({
         const payload = { id: adminRow.id, username: adminRow.username, fullName: adminRow.fullName, role: "admin" as const };
         ctx.res.cookie("bt_admin", JSON.stringify(payload), {
           httpOnly: false,
-          maxAge: 60 * 60 * 24 * 7,
+          maxAge: 60 * 60 * 24 * 30, // 30 ngày
           sameSite: "lax",
           path: "/",
         });
@@ -502,6 +502,34 @@ export const appRouter = router({
         await db.updateAdminPassword(input.id, hash);
         return { success: true };
       }),
+  }),
+
+  // ─── Affiliate ────────────────────────────────────────────────────────────────────────────────────
+  affiliate: router({
+    // Lấy hoặc tạo link affiliate cho nhân viên + sản phẩm
+    getLink: publicProcedure
+      .input(z.object({ staffId: z.number(), productId: z.number() }))
+      .mutation(async ({ input }) => {
+        const slug = await db.getOrCreateAffiliateLink(input.staffId, input.productId);
+        return { slug, url: `/ref/${slug}` };
+      }),
+
+    // Thống kê click của nhân viên
+    myStats: publicProcedure
+      .input(z.object({ staffId: z.number() }))
+      .query(async ({ input }) => {
+        return db.getAffiliateStats(input.staffId);
+      }),
+
+    // Admin: thống kê tất cả nhân viên
+    allStats: adminProcedure.query(async () => {
+      const allStats = await db.getAllAffiliateStats();
+      const staffList = await db.getAllStaff();
+      return allStats.map(s => {
+        const staffMember = staffList.find(st => st.id === s.staffId);
+        return { ...s, staffName: staffMember?.name ?? 'Unknown', affiliateCode: staffMember?.affiliateCode ?? '' };
+      });
+    }),
   }),
 
   // ─── Customer Auth ─────────────────────────────────────────────────────────
@@ -570,7 +598,7 @@ export const appRouter = router({
           if (valid) {
             const payload = { id: adminRow.id, username: adminRow.username, fullName: adminRow.fullName, role: "admin" as const };
             ctx.res.cookie("bt_admin", JSON.stringify(payload), {
-              httpOnly: false, maxAge: 60 * 60 * 24 * 7, sameSite: "lax", path: "/",
+              httpOnly: false, maxAge: 60 * 60 * 24 * 30, sameSite: "lax", path: "/",
             });
             return { success: true, role: "admin" as const, redirectTo: "/admin", name: adminRow.fullName };
           }
@@ -597,7 +625,7 @@ export const appRouter = router({
           if (valid) {
             const payload = { id: staffRow.id, name: staffRow.name, phone: staffRow.phone, affiliateCode: staffRow.affiliateCode, commission: staffRow.commission, username: staffRow.username };
             ctx.res.cookie("bt_staff", JSON.stringify(payload), {
-              httpOnly: false, maxAge: 60 * 60 * 24 * 7, sameSite: "lax", path: "/",
+              httpOnly: false, maxAge: 60 * 60 * 24 * 30, sameSite: "lax", path: "/",
             });
             return { success: true, role: "staff" as const, redirectTo: "/nhan-vien/portal", name: staffRow.name };
           }

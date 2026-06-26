@@ -43,6 +43,13 @@
       "when": 1782438450879,
       "tag": "0005_lowly_hardball",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1782441698887,
+      "tag": "0006_fresh_sasquatch",
+      "breakpoints": true
     }
   ]
 }

@@ -103,3 +103,34 @@
 - [ ] Thêm Express handler /api/scheduled/backup-sheets trong server/_core/index.ts
 - [ ] Tạo 3 Heartbeat jobs: 12:00, 18:00, 23:00 (giờ VN = UTC+7: 05:00, 11:00, 16:00 UTC)
 - [ ] Lưu task_uid vào DB config để quản lý sau
+
+## 6 tính năng từ PDF ý tưởng thiết kế
+
+### 1. Affiliate link nhân viên
+- [ ] DB: bảng affiliate_clicks (id, staff_id, product_id, visitor_id, ip, source, created_at)
+- [ ] DB: bảng affiliate_links (staff_id, product_id, slug, created_at)
+- [ ] API: tạo/lấy affiliate link theo staff+product
+- [ ] API: ghi nhận click khi khách truy cập link affiliate (/ref/:slug)
+- [ ] UI trang sản phẩm: hiển thị box affiliate link chỉ khi đăng nhập nhân viên
+
+### 2. Lưu đăng nhập lâu + Admin sửa pass nhân viên
+- [ ] Cookie session: kéo dài maxAge lên 30 ngày
+- [ ] Admin: thêm form đổi mật khẩu nhân viên trong trang quản lý nhân viên
+
+### 3. Video nhà sáng tạo play trong web
+- [ ] Trang sản phẩm: embed video TikTok/YouTube play inline (không redirect)
+- [ ] Dùng TikTok oEmbed hoặc YouTube iframe API
+
+### 4. Dashboard nhân viên nâng cao
+- [ ] Thống kê lượt click từ link affiliate (theo ngày, theo sản phẩm)
+- [ ] Biểu đồ xếp hạng sản phẩm được xem nhiều nhất từ link của nhân viên
+- [ ] Hiển thị nguồn click (trực tiếp, Facebook, TikTok, v.v.)
+
+### 5. Dashboard admin nâng cao
+- [ ] Xếp hạng nhân viên affiliate (lượt xem + doanh số)
+- [ ] Nguồn truy cập sản phẩm: SEO vs nhân viên share
+- [ ] Top nhân viên: 2 chỉ số người xem và doanh số
+
+### 6. Heartbeat backup tự động
+- [ ] Tạo 3 Heartbeat jobs: 12:00, 18:00, 23:00 giờ VN (UTC: 05:00, 11:00, 16:00)
+- [ ] Lưu task_uid vào DB config

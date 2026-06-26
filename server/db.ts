@@ -7,6 +7,7 @@ import {
   customers, orders, orderItems,
   vouchers, flashSales, staff,
   posts, pixelSettings, sheetsSyncConfig, cartItems, adminAccounts,
+  affiliateLinks, affiliateClicks, systemConfig,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -708,4 +709,114 @@ export async function setProductImages(productId: number, imageUrls: { url: stri
   }));
   await db.insert(productImages).values(rows as any);
   return rows;
+}
+
+// ─── Affiliate Links ──────────────────────────────────────────────────────────
+export async function getOrCreateAffiliateLink(staffId: number, productId: number): Promise<string> {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const existing = await db.select().from(affiliateLinks)
+    .where(and(eq(affiliateLinks.staffId, staffId), eq(affiliateLinks.productId, productId)))
+    .limit(1);
+  if (existing[0]) return existing[0].slug;
+  // Generate unique slug: staffId + productId + random
+  const slug = `${staffId}-${productId}-${Math.random().toString(36).slice(2, 8)}`;
+  await db.insert(affiliateLinks).values({ staffId, productId, slug });
+  return slug;
+}
+
+export async function getAffiliateLinkBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(affiliateLinks).where(eq(affiliateLinks.slug, slug)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function recordAffiliateClick(data: {
+  staffId: number; productId: number; affiliateLinkId?: number;
+  visitorIp?: string; userAgent?: string; referer?: string; source?: string;
+}) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(affiliateClicks).values(data);
+}
+
+export async function getAffiliateStats(staffId: number) {
+  const db = await getDb();
+  if (!db) return { totalClicks: 0, byProduct: [], bySource: [], byDay: [] };
+  const clicks = await db.select().from(affiliateClicks)
+    .where(eq(affiliateClicks.staffId, staffId));
+
+  // By product
+  const byProductMap: Record<number, number> = {};
+  const bySourceMap: Record<string, number> = {};
+  const byDayMap: Record<string, number> = {};
+
+  for (const c of clicks) {
+    byProductMap[c.productId] = (byProductMap[c.productId] ?? 0) + 1;
+    const src = c.source ?? "direct";
+    bySourceMap[src] = (bySourceMap[src] ?? 0) + 1;
+    const day = c.createdAt.toISOString().slice(0, 10);
+    byDayMap[day] = (byDayMap[day] ?? 0) + 1;
+  }
+
+  // Today & week
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const todayClicks = clicks.filter(c => c.createdAt.toISOString().slice(0, 10) === todayStr).length;
+  const weekClicks = clicks.filter(c => c.createdAt >= weekAgo).length;
+
+  // Total links
+  const links = await db.select().from(affiliateLinks).where(eq(affiliateLinks.staffId, staffId));
+  const totalLinks = links.length;
+
+  // Top products with names
+  const topProductIds = Object.entries(byProductMap)
+    .sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([id]) => Number(id));
+  const topProducts: { productId: number; productName: string; clicks: number }[] = [];
+  for (const pid of topProductIds) {
+    const pRows = await db.select({ name: products.name }).from(products).where(eq(products.id, pid)).limit(1);
+    topProducts.push({ productId: pid, productName: pRows[0]?.name ?? `SP #${pid}`, clicks: byProductMap[pid] });
+  }
+
+  return {
+    totalClicks: clicks.length,
+    todayClicks,
+    weekClicks,
+    totalLinks,
+    topProducts,
+    sourceBreakdown: Object.entries(bySourceMap).map(([source, count]) => ({ source, count })).sort((a, b) => b.count - a.count),
+    byProduct: Object.entries(byProductMap).map(([productId, count]) => ({ productId: Number(productId), count })),
+    bySource: Object.entries(bySourceMap).map(([source, count]) => ({ source, count })),
+    byDay: Object.entries(byDayMap).map(([date, count]) => ({ date, count })).sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+export async function getAllAffiliateStats() {
+  const db = await getDb();
+  if (!db) return [];
+  const clicks = await db.select().from(affiliateClicks);
+  const staffMap: Record<number, { totalClicks: number }> = {};
+  for (const c of clicks) {
+    if (!staffMap[c.staffId]) staffMap[c.staffId] = { totalClicks: 0 };
+    staffMap[c.staffId].totalClicks++;
+  }
+  return Object.entries(staffMap).map(([staffId, stats]) => ({ staffId: Number(staffId), ...stats }));
+}
+
+// ─── System Config ────────────────────────────────────────────────────────────
+export async function getSystemConfig(key: string): Promise<string | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(systemConfig).where(eq(systemConfig.key, key)).limit(1);
+  return rows[0]?.value ?? null;
+}
+
+export async function setSystemConfig(key: string, value: string): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(systemConfig).values({ key, value })
+    .onDuplicateKeyUpdate({ set: { value } });
 }

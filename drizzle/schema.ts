@@ -317,3 +317,35 @@ export const adminAccounts = mysqlTable("admin_accounts", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type AdminAccount = typeof adminAccounts.$inferSelect;
+
+// ─── Affiliate Links ────────────────────────────────────────────────────────────────────────────────────
+export const affiliateLinks = mysqlTable("affiliate_links", {
+  id: int("id").autoincrement().primaryKey(),
+  staffId: int("staffId").notNull(),
+  productId: int("productId").notNull(),
+  slug: varchar("slug", { length: 100 }).notNull().unique(), // unique short code
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type AffiliateLink = typeof affiliateLinks.$inferSelect;
+
+// ─── Affiliate Clicks ───────────────────────────────────────────────────────────────────────────────────
+export const affiliateClicks = mysqlTable("affiliate_clicks", {
+  id: int("id").autoincrement().primaryKey(),
+  staffId: int("staffId").notNull(),
+  productId: int("productId").notNull(),
+  affiliateLinkId: int("affiliateLinkId"),
+  visitorIp: varchar("visitorIp", { length: 64 }),
+  userAgent: text("userAgent"),
+  referer: varchar("referer", { length: 500 }), // nguon traffic
+  source: varchar("source", { length: 100 }), // facebook, tiktok, direct, ...
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type AffiliateClick = typeof affiliateClicks.$inferSelect;
+
+// ─── System Config (key-value store) ──────────────────────────────────────────────────────────────
+export const systemConfig = mysqlTable("system_config", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: text("value"),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type SystemConfig = typeof systemConfig.$inferSelect;

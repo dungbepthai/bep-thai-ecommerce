@@ -101,6 +101,51 @@ async function startServer() {
     }
   });
 
+  // ─── Affiliate redirect: /ref/:slug → ghi nhận click + redirect về trang sản phẩm ───
+  app.get("/ref/:slug", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const link = await db.getAffiliateLinkBySlug(slug);
+      if (!link) return res.redirect("/");
+
+      // Xác định nguồn traffic
+      const referer = req.headers.referer || req.headers.referrer as string || "";
+      let source = "direct";
+      if (referer.includes("facebook.com") || referer.includes("fb.com")) source = "facebook";
+      else if (referer.includes("tiktok.com")) source = "tiktok";
+      else if (referer.includes("zalo.me") || referer.includes("zalo.vn")) source = "zalo";
+      else if (referer.includes("youtube.com")) source = "youtube";
+      else if (referer.includes("google.com")) source = "google";
+      else if (referer) source = "other";
+
+      // Ghi nhận click bất đồng bộ
+      db.recordAffiliateClick({
+        staffId: link.staffId,
+        productId: link.productId,
+        affiliateLinkId: link.id,
+        visitorIp: (req.headers["x-forwarded-for"] as string)?.split(",")[0] || req.ip || "",
+        userAgent: req.headers["user-agent"] || "",
+        referer: referer.slice(0, 500),
+        source,
+      }).catch(e => console.error("[Affiliate] click record error:", e));
+
+      // Tìm slug sản phẩm để redirect
+      const dbConn = await db.getDb();
+      let productSlug = "";
+      if (dbConn) {
+        const { products: productsTable } = await import("../../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const rows = await dbConn.select({ slug: productsTable.slug }).from(productsTable).where(eq(productsTable.id, link.productId)).limit(1);
+        productSlug = rows[0]?.slug || "";
+      }
+      const dest = productSlug ? `/san-pham/${productSlug}?ref=${slug}` : `/?ref=${slug}`;
+      return res.redirect(302, dest);
+    } catch (err) {
+      console.error("[Affiliate] redirect error:", err);
+      return res.redirect("/");
+    }
+  });
+
   // tRPC API
   app.use(
     "/api/trpc",

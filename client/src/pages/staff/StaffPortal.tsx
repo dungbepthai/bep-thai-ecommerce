@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   Store, LogOut, TrendingUp, Package, DollarSign, Clock,
   Copy, Share2, ChevronRight, ArrowLeft, CheckCircle, Truck,
-  XCircle, AlertCircle, RefreshCw
+  XCircle, AlertCircle, RefreshCw, Link2, BarChart2, Eye, MousePointer
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -31,7 +31,7 @@ const STATUS_MAP: Record<string, { label: string; color: string; icon: React.Rea
 export default function StaffPortal() {
   const [, navigate] = useLocation();
   const [staff, setStaff] = useState<StaffInfo | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "orders">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "orders" | "affiliate">("dashboard");
 
   useEffect(() => {
     const stored = localStorage.getItem("bt_staff");
@@ -55,6 +55,11 @@ export default function StaffPortal() {
   const { data: orders, isLoading: ordersLoading } = trpc.staffAuth.myOrders.useQuery(
     { affiliateCode: staff?.affiliateCode ?? "" },
     { enabled: !!staff?.affiliateCode && activeTab === "orders" }
+  );
+
+  const { data: affiliateStats, isLoading: affiliateLoading } = trpc.affiliate.myStats.useQuery(
+    { staffId: staff?.id ?? 0 },
+    { enabled: !!staff?.id && activeTab === "affiliate" }
   );
 
   const copyAffiliateLink = () => {
@@ -107,7 +112,7 @@ export default function StaffPortal() {
       {/* Tabs */}
       <div className="bg-white border-b border-gray-100 sticky top-0 z-10">
         <div className="flex">
-          {(["dashboard", "orders"] as const).map((tab) => (
+          {(["dashboard", "orders", "affiliate"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -115,7 +120,7 @@ export default function StaffPortal() {
                 activeTab === tab ? "text-primary border-b-2 border-primary" : "text-gray-500"
               }`}
             >
-              {tab === "dashboard" ? "📊 Tổng quan" : "📦 Đơn hàng"}
+              {tab === "dashboard" ? "📊 Tổng quan" : tab === "orders" ? "📦 Đơn hàng" : "🔗 Affiliate"}
             </button>
           ))}
         </div>
@@ -247,6 +252,105 @@ export default function StaffPortal() {
               <ChevronRight className="w-4 h-4 text-gray-400" />
             </button>
           </>
+        )}
+
+        {activeTab === "affiliate" && (
+          <div className="space-y-4">
+            {affiliateLoading ? (
+              <div className="space-y-3">
+                {[...Array(3)].map((_, i) => <div key={i} className="bg-white rounded-2xl p-4 h-24 animate-pulse bg-gray-100" />)}
+              </div>
+            ) : affiliateStats ? (
+              <>
+                {/* Tổng quan click */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white rounded-2xl p-4 shadow-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-8 h-8 bg-blue-50 rounded-xl flex items-center justify-center">
+                        <MousePointer className="w-4 h-4 text-blue-600" />
+                      </div>
+                      <span className="text-xs text-gray-500">Tổng click</span>
+                    </div>
+                    <p className="text-xl font-bold text-blue-600">{affiliateStats.totalClicks}</p>
+                    <p className="text-xs text-gray-400">từ link của bạn</p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-4 shadow-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-8 h-8 bg-purple-50 rounded-xl flex items-center justify-center">
+                        <Eye className="w-4 h-4 text-purple-600" />
+                      </div>
+                      <span className="text-xs text-gray-500">Click hôm nay</span>
+                    </div>
+                    <p className="text-xl font-bold text-purple-600">{affiliateStats.todayClicks}</p>
+                    <p className="text-xs text-gray-400">trong 24h qua</p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-4 shadow-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-8 h-8 bg-orange-50 rounded-xl flex items-center justify-center">
+                        <Link2 className="w-4 h-4 text-orange-600" />
+                      </div>
+                      <span className="text-xs text-gray-500">Link đã tạo</span>
+                    </div>
+                    <p className="text-xl font-bold text-orange-600">{affiliateStats.totalLinks}</p>
+                    <p className="text-xs text-gray-400">sản phẩm</p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-4 shadow-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-8 h-8 bg-green-50 rounded-xl flex items-center justify-center">
+                        <BarChart2 className="w-4 h-4 text-green-600" />
+                      </div>
+                      <span className="text-xs text-gray-500">Click tuần này</span>
+                    </div>
+                    <p className="text-xl font-bold text-green-600">{affiliateStats.weekClicks}</p>
+                    <p className="text-xs text-gray-400">7 ngày qua</p>
+                  </div>
+                </div>
+
+                {/* Nguồn traffic */}
+                {affiliateStats.sourceBreakdown && affiliateStats.sourceBreakdown.length > 0 && (
+                  <div className="bg-white rounded-2xl p-4 shadow-sm">
+                    <p className="text-sm font-semibold text-gray-700 mb-3">Nguồn truy cập</p>
+                    <div className="space-y-2">
+                      {affiliateStats.sourceBreakdown.map((s: any) => (
+                        <div key={s.source} className="flex items-center gap-2">
+                          <span className="text-xs text-gray-500 w-20 capitalize">{s.source === "direct" ? "Trực tiếp" : s.source}</span>
+                          <div className="flex-1 bg-gray-100 rounded-full h-2">
+                            <div
+                              className="bg-primary h-2 rounded-full transition-all"
+                              style={{ width: `${affiliateStats.totalClicks > 0 ? (s.count / affiliateStats.totalClicks) * 100 : 0}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-semibold text-gray-700 w-8 text-right">{s.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Top sản phẩm */}
+                {affiliateStats.topProducts && affiliateStats.topProducts.length > 0 && (
+                  <div className="bg-white rounded-2xl p-4 shadow-sm">
+                    <p className="text-sm font-semibold text-gray-700 mb-3">Sản phẩm được click nhiều nhất</p>
+                    <div className="space-y-2">
+                      {affiliateStats.topProducts.map((p: any, i: number) => (
+                        <div key={p.productId} className="flex items-center gap-3">
+                          <span className="w-5 h-5 rounded-full bg-primary/10 text-primary text-xs flex items-center justify-center font-bold">{i + 1}</span>
+                          <span className="flex-1 text-xs text-gray-700 truncate">{p.productName}</span>
+                          <span className="text-xs font-semibold text-gray-800">{p.clicks} click</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="bg-white rounded-2xl p-8 text-center">
+                <Link2 className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+                <p className="text-gray-400 text-sm">Chưa có dữ liệu affiliate</p>
+                <p className="text-gray-300 text-xs mt-1">Tạo link affiliate trên trang sản phẩm để bắt đầu</p>
+              </div>
+            )}
+          </div>
         )}
 
         {activeTab === "orders" && (

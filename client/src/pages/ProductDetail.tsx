@@ -12,6 +12,79 @@ import {
 } from "lucide-react";
 import StorefrontHeader from "@/components/StorefrontHeader";
 import Footer from "@/components/Footer";
+import { Copy, Link2 } from "lucide-react";
+
+// ─── Affiliate Box: chỉ hiển thị khi nhân viên đăng nhập ─────────────────────────
+function AffiliateBox({ staffId, productId, commission }: { staffId?: number; productId: number; commission?: string | null }) {
+  const [affiliateUrl, setAffiliateUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const getLinkMut = trpc.affiliate.getLink.useMutation({
+    onSuccess: (data) => {
+      const fullUrl = `${window.location.origin}${data.url}`;
+      setAffiliateUrl(fullUrl);
+    },
+  });
+
+  if (!staffId) return null; // Không phải nhân viên
+
+  const handleGetLink = () => {
+    getLinkMut.mutate({ staffId, productId });
+  };
+
+  const handleCopy = () => {
+    if (!affiliateUrl) return;
+    navigator.clipboard.writeText(affiliateUrl).then(() => {
+      setCopied(true);
+      toast.success("Đã sao chép link affiliate!");
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const handleShare = () => {
+    if (!affiliateUrl) return;
+    if (navigator.share) {
+      navigator.share({ title: "Xem sản phẩm này", url: affiliateUrl });
+    } else {
+      handleCopy();
+    }
+  };
+
+  return (
+    <div className="mt-3 bg-gradient-to-r from-orange-50 to-red-50 border border-orange-200 rounded-xl px-3 py-3">
+      <div className="flex items-center gap-2 mb-2">
+        <Tag className="w-4 h-4 text-[#ff2d55]" />
+        <span className="text-xs font-semibold text-gray-800">Link Affiliate của bạn</span>
+        {commission && <span className="ml-auto text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">HH {commission}%</span>}
+      </div>
+      {!affiliateUrl ? (
+        <button
+          onClick={handleGetLink}
+          disabled={getLinkMut.isPending}
+          className="w-full text-xs bg-[#ff2d55] text-white rounded-lg py-2 font-medium active:scale-95 transition-all disabled:opacity-60"
+        >
+          {getLinkMut.isPending ? "Đang tạo..." : "Tạo link affiliate"}
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 bg-white border border-orange-200 rounded-lg px-2.5 py-1.5">
+            <Link2 className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+            <span className="text-[11px] text-gray-600 truncate flex-1">{affiliateUrl}</span>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={handleCopy} className="flex-1 flex items-center justify-center gap-1.5 text-xs bg-white border border-orange-200 text-orange-600 rounded-lg py-1.5 font-medium active:scale-95 transition-all">
+              <Copy className="w-3.5 h-3.5" />
+              {copied ? "Đã sao chép" : "Sao chép"}
+            </button>
+            <button onClick={handleShare} className="flex-1 flex items-center justify-center gap-1.5 text-xs bg-[#ff2d55] text-white rounded-lg py-1.5 font-medium active:scale-95 transition-all">
+              <Share2 className="w-3.5 h-3.5" />
+              Chia sẻ
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ProductDetail() {
   const { slug } = useParams<{ slug: string }>();
@@ -21,6 +94,16 @@ export default function ProductDetail() {
   const [activeTab, setActiveTab] = useState<"overview" | "reviews" | "description" | "related">("overview");
   const [selectedImg, setSelectedImg] = useState(0);
   const sessionId = useMemo(() => getSessionId(), []);
+
+  // Đọc thông tin nhân viên từ cookie (nếu đăng nhập)
+  const staffInfo = useMemo(() => {
+    try {
+      const raw = document.cookie.split(";").find(c => c.trim().startsWith("bt_staff="));
+      if (!raw) return null;
+      const val = raw.split("=").slice(1).join("=");
+      return JSON.parse(decodeURIComponent(val)) as { id: number; name: string; affiliateCode: string; commission: string };
+    } catch { return null; }
+  }, []);
 
   // Section refs for scroll-to
   const overviewRef = useRef<HTMLDivElement>(null);
@@ -274,14 +357,8 @@ export default function ProductDetail() {
             </div>
           )}
 
-          {/* Affiliate commission */}
-          <div className="mt-3 bg-gray-50 rounded-xl px-3 py-2.5 flex items-center gap-2">
-            <Tag className="w-4 h-4 text-[#ff2d55]" />
-            <div>
-              <span className="text-xs font-medium text-gray-700">Kiếm hoa hồng từ mỗi lượt bán</span>
-              <div className="text-xs text-gray-400">Chia sẻ link affiliate để nhận hoa hồng</div>
-            </div>
-          </div>
+          {/* Affiliate commission - chỉ hiển thị khi đăng nhập nhân viên */}
+          <AffiliateBox staffId={staffInfo?.id} productId={product.id} commission={staffInfo?.commission} />
 
           {/* Quantity */}
           <div className="flex items-center gap-3 mt-4">
@@ -443,39 +520,62 @@ export default function ProductDetail() {
             </h2>
             <div className="space-y-3">
               {(product.videoUrls as string[]).map((url, idx) => {
-                // Extract video ID for long-form URLs
-                const idMatch = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
-                const videoId = idMatch?.[1];
-                return (
-                  <div key={idx} className="rounded-xl overflow-hidden border border-gray-100 bg-gray-50">
-                    {videoId ? (
+                // TikTok: https://www.tiktok.com/@user/video/ID
+                const tiktokMatch = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
+                // YouTube: https://youtu.be/ID or https://www.youtube.com/watch?v=ID or /shorts/ID
+                const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]+)/);
+
+                if (tiktokMatch) {
+                  return (
+                    <div key={idx} className="rounded-xl overflow-hidden border border-gray-100">
                       <div className="relative" style={{ paddingBottom: '177.78%' }}>
                         <iframe
-                          src={`https://www.tiktok.com/embed/v2/${videoId}`}
+                          src={`https://www.tiktok.com/embed/v2/${tiktokMatch[1]}`}
                           className="absolute inset-0 w-full h-full"
                           allowFullScreen
                           allow="autoplay; encrypted-media"
                           style={{ border: 'none' }}
                         />
                       </div>
-                    ) : (
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 p-3 hover:bg-gray-100 transition-colors"
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-black flex items-center justify-center flex-shrink-0">
-                          <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.78 1.52V6.76a4.85 4.85 0 01-1.01-.07z"/></svg>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-800">Xem video TikTok</p>
-                          <p className="text-xs text-gray-400 truncate">{url}</p>
-                        </div>
-                        <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-gray-400 stroke-2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
-                      </a>
-                    )}
-                  </div>
+                    </div>
+                  );
+                }
+
+                if (ytMatch) {
+                  return (
+                    <div key={idx} className="rounded-xl overflow-hidden border border-gray-100">
+                      <div className="relative" style={{ paddingBottom: '56.25%' }}>
+                        <iframe
+                          src={`https://www.youtube.com/embed/${ytMatch[1]}?rel=0&modestbranding=1`}
+                          className="absolute inset-0 w-full h-full"
+                          allowFullScreen
+                          allow="autoplay; encrypted-media; picture-in-picture"
+                          style={{ border: 'none' }}
+                          title={`Video ${idx + 1}`}
+                        />
+                      </div>
+                    </div>
+                  );
+                }
+
+                // Fallback: link bấm vào
+                return (
+                  <a
+                    key={idx}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 bg-gray-50 hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="w-10 h-10 rounded-lg bg-black flex items-center justify-center flex-shrink-0">
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white"><path d="M8 5v14l11-7z"/></svg>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-800">Xem video</p>
+                      <p className="text-xs text-gray-400 truncate">{url}</p>
+                    </div>
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-gray-400 stroke-2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
+                  </a>
                 );
               })}
             </div>
