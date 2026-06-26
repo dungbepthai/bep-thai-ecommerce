@@ -206,7 +206,7 @@ export default function AdminProducts() {
       {/* Edit Dialog */}
       {editProduct && (
         <Dialog open={!!editProduct} onOpenChange={() => setEditProduct(null)}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Chỉnh sửa sản phẩm</DialogTitle>
             </DialogHeader>
@@ -224,7 +224,7 @@ export default function AdminProducts() {
       {/* Create Dialog */}
       {showCreate && (
         <Dialog open={showCreate} onOpenChange={setShowCreate}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Thêm sản phẩm mới</DialogTitle>
             </DialogHeader>
@@ -567,16 +567,16 @@ function ProductForm({ initialData, categories, brands, onSubmit, isPending }: {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 max-h-96 overflow-y-auto pr-1">
-      <div>
-        <label className="text-xs text-gray-500 mb-1 block">Tên sản phẩm *</label>
-        <input className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-      </div>
-      <div>
-        <label className="text-xs text-gray-500 mb-1 block">Slug *</label>
-        <input className={inputClass} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} required />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
+    <form onSubmit={handleSubmit} className="space-y-3 max-h-[75vh] overflow-y-auto pr-2">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="col-span-2">
+          <label className="text-xs text-gray-500 mb-1 block">Tên sản phẩm *</label>
+          <input className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        </div>
+        <div className="col-span-2">
+          <label className="text-xs text-gray-500 mb-1 block">Slug *</label>
+          <input className={inputClass} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} required />
+        </div>
         <div>
           <label className="text-xs text-gray-500 mb-1 block">Giá bán *</label>
           <input className={inputClass} type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
@@ -585,12 +585,10 @@ function ProductForm({ initialData, categories, brands, onSubmit, isPending }: {
           <label className="text-xs text-gray-500 mb-1 block">Giá gốc</label>
           <input className={inputClass} type="number" value={form.originalPrice} onChange={(e) => setForm({ ...form, originalPrice: e.target.value })} />
         </div>
-      </div>
-      <div>
-        <label className="text-xs text-gray-500 mb-1 block">Tồn kho</label>
-        <input className={inputClass} type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="text-xs text-gray-500 mb-1 block">Tồn kho</label>
+          <input className={inputClass} type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} />
+        </div>
         <div>
           <label className="text-xs text-gray-500 mb-1 block">Danh mục</label>
           <select className={inputClass} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
@@ -598,17 +596,24 @@ function ProductForm({ initialData, categories, brands, onSubmit, isPending }: {
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <div>
+        <div className="col-span-2">
           <label className="text-xs text-gray-500 mb-1 block">Thương hiệu</label>
           <select className={inputClass} value={form.brandId} onChange={(e) => setForm({ ...form, brandId: e.target.value })}>
             <option value="">-- Chọn --</option>
             {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </div>
-      </div>
-      <div>
-        <label className="text-xs text-gray-500 mb-1 block">Mô tả ngắn</label>
-        <textarea className={inputClass} rows={2} value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} />
+        <div className="col-span-2">
+          <label className="text-xs text-gray-500 mb-1 block">Mô tả ngắn (giữ nguyên xuống dòng)</label>
+          <textarea
+            className={inputClass}
+            rows={8}
+            style={{ whiteSpace: 'pre-wrap', resize: 'vertical', fontFamily: 'inherit' }}
+            value={form.shortDescription}
+            onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
+            placeholder="Nhập mô tả ngắn. Xuống dòng sẽ được giữ nguyên khi hiển thị..."
+          />
+        </div>
       </div>
       <div className="flex gap-4">
         <label className="flex items-center gap-2 text-sm cursor-pointer">

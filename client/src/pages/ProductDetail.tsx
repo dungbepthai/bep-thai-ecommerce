@@ -502,7 +502,11 @@ export default function ProductDetail() {
             {!showFullDesc && (
               <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent pointer-events-none" />
             )}
-            <div dangerouslySetInnerHTML={{ __html: product.description ?? product.shortDescription ?? "Đang cập nhật mô tả sản phẩm..." }} />
+            {product.description ? (
+              <div dangerouslySetInnerHTML={{ __html: product.description }} />
+            ) : (
+              <p style={{ whiteSpace: 'pre-wrap' }}>{product.shortDescription ?? "Đang cập nhật mô tả sản phẩm..."}</p>
+            )}
           </div>
           <button
             onClick={() => setShowFullDesc(!showFullDesc)}
