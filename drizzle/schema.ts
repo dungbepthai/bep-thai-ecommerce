@@ -200,7 +200,7 @@ export const orders = mysqlTable("orders", {
   discount: decimal("discount", { precision: 15, scale: 0 }).default("0"),
   total: decimal("total", { precision: 15, scale: 0 }).notNull(),
   voucherCode: varchar("voucherCode", { length: 50 }),
-  paymentMethod: mysqlEnum("paymentMethod", ["vnpay", "momo", "credit_card", "installment", "cod"]).default("cod").notNull(),
+  paymentMethod: mysqlEnum("paymentMethod", ["vnpay", "momo", "credit_card", "installment", "cod", "bank_transfer"]).default("cod").notNull(),
   paymentStatus: mysqlEnum("paymentStatus", ["pending", "paid", "failed", "refunded"]).default("pending").notNull(),
   orderStatus: mysqlEnum("orderStatus", ["pending", "confirmed", "processing", "shipping", "delivered", "cancelled", "returned"]).default("pending").notNull(),
   source: varchar("source", { length: 100 }).default("website"),

@@ -157,3 +157,12 @@
 - [x] Sửa card sản phẩm mobile: tên sản phẩm không bị mất chữ/cắt bất thường ở danh sách 2 cột
 - [x] Rà soát lại chiều rộng wrapper storefront để desktop và mobile nhất quán giữa header, nội dung, video, đề xuất và footer
 - [x] Kiểm tra lại bằng ảnh chụp desktop + mobile sau khi sửa
+
+## Thanh toán QR ngân hàng (bổ sung)
+- [ ] DB: thêm bảng settings lưu thông tin ngân hàng (bank_bin, account_number, account_name)
+- [ ] Admin: trang cài đặt ngân hàng — nhập tên ngân hàng, số tài khoản, tên chủ tài khoản
+- [ ] Cập nhật trang Checkout: chỉ còn 2 phương thức (Chuyển khoản QR / COD đặt cọc)
+- [ ] Trang PaymentQR: hiển thị QR VietQR đúng số tiền đơn hàng + nội dung chuyển khoản (mã đơn)
+- [ ] Trang PaymentCOD: hiển thị QR đặt cọc (đơn <10tr → 500K, đơn ≥10tr → 1tr) + hướng dẫn
+- [ ] Sau khi đặt hàng → redirect sang trang thanh toán tương ứng với orderId
+- [ ] Admin đơn hàng: hiển thị phương thức thanh toán và trạng thái đặt cọc

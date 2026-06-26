@@ -8,14 +8,11 @@ import { ChevronLeft, CreditCard, Smartphone, Building2, Wallet, Package } from 
 import StorefrontHeader from "@/components/StorefrontHeader";
 import Footer from "@/components/Footer";
 
-type PaymentMethod = "vnpay" | "momo" | "credit_card" | "installment" | "cod";
+type PaymentMethod = "vnpay" | "momo" | "credit_card" | "installment" | "cod" | "bank_transfer";
 
 const PAYMENT_OPTIONS: { key: PaymentMethod; label: string; icon: React.ReactNode; desc: string }[] = [
-  { key: "vnpay", label: "VNPay", icon: <img src="https://vnpay.vn/s1/statics/img/logo-icon.png" alt="VNPay" className="w-6 h-6 object-contain" onError={(e) => { (e.target as HTMLImageElement).style.display='none'; }}/>, desc: "Thanh toán qua VNPay" },
-  { key: "momo", label: "MoMo", icon: <Smartphone className="w-5 h-5 text-pink-500" />, desc: "Ví điện tử MoMo" },
-  { key: "credit_card", label: "Thẻ tín dụng", icon: <CreditCard className="w-5 h-5 text-blue-500" />, desc: "Visa, Mastercard, JCB" },
-  { key: "installment", label: "Trả góp 0%", icon: <Building2 className="w-5 h-5 text-green-500" />, desc: "Trả góp 0% qua thẻ tín dụng" },
-  { key: "cod", label: "Thanh toán khi nhận hàng", icon: <Wallet className="w-5 h-5 text-orange-500" />, desc: "Trả tiền mặt khi nhận hàng" },
+  { key: "bank_transfer", label: "Chuyển khoản QR", icon: <span className="text-lg">🏦</span>, desc: "Quét mã QR — tiền về ngay, được xử lý nhanh nhất" },
+  { key: "cod", label: "Thanh toán khi nhận hàng", icon: <Wallet className="w-5 h-5 text-orange-500" />, desc: "Đặt cọc xác nhận đơn, trả phần còn lại khi nhận hàng" },
 ];
 
 // Helper: đọc cookie bt_ref (affiliate last-click 7 ngày)
@@ -47,7 +44,12 @@ export default function CheckoutPage() {
   const createOrder = trpc.orders.create.useMutation({
     onSuccess: (order) => {
       clearCart.mutate({ sessionId });
-      navigate(`/dat-hang-thanh-cong/${order?.orderCode}`);
+      // Redirect sang trang QR thanh toán
+      if (order?.id) {
+        navigate(`/thanh-toan/${order.id}`);
+      } else {
+        navigate(`/dat-hang-thanh-cong/${order?.orderCode}`);
+      }
     },
     onError: (err) => toast.error(err.message || "Có lỗi xảy ra, vui lòng thử lại"),
   });

@@ -322,7 +322,7 @@ export const appRouter = router({
         discount: z.number().default(0),
         total: z.number().positive(),
         voucherCode: z.string().optional(),
-        paymentMethod: z.enum(["vnpay", "momo", "credit_card", "installment", "cod"]),
+        paymentMethod: z.enum(["vnpay", "momo", "credit_card", "installment", "cod", "bank_transfer"]),
         source: z.string().optional(),
         affiliateCode: z.string().optional(),
         notes: z.string().optional(),
@@ -408,6 +408,16 @@ export const appRouter = router({
     byPhone: publicProcedure
       .input(z.object({ phone: z.string().min(9) }))
       .query(({ input }) => db.getOrdersByPhone(input.phone)),
+
+    // Lấy thông tin đơn hàng theo ID (public, dùng cho trang thanh toán QR)
+    getById: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const order = await db.getOrderById(input.id);
+        if (!order) throw new TRPCError({ code: 'NOT_FOUND' });
+        const items = await db.getOrderItems(input.id);
+        return { order, items };
+      }),
   }),
 
   // ─── Customers ──────────────────────────────────────────────────────────────
@@ -816,6 +826,35 @@ export const appRouter = router({
         lastSyncAt: config?.lastSyncAt ?? null,
       };
     }),
+
+    // ─── Thông tin ngân hàng thanh toán QR ───
+    getBankInfo: publicProcedure.query(async () => {
+      const [bankBin, accountNumber, accountName] = await Promise.all([
+        db.getSystemConfig('bank_bin'),
+        db.getSystemConfig('bank_account_number'),
+        db.getSystemConfig('bank_account_name'),
+      ]);
+      return {
+        bankBin: bankBin ?? '970422',          // MB Bank default BIN
+        accountNumber: accountNumber ?? '8350152228888',
+        accountName: accountName ?? 'TRINH VAN DUNG',
+      };
+    }),
+
+    updateBankInfo: adminProcedure
+      .input(z.object({
+        bankBin: z.string().min(1),
+        accountNumber: z.string().min(1),
+        accountName: z.string().min(1),
+      }))
+      .mutation(async ({ input }) => {
+        await Promise.all([
+          db.setSystemConfig('bank_bin', input.bankBin),
+          db.setSystemConfig('bank_account_number', input.accountNumber),
+          db.setSystemConfig('bank_account_name', input.accountName.toUpperCase()),
+        ]);
+        return { ok: true };
+      }),
   }),
 });
 
