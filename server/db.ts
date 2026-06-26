@@ -1,4 +1,4 @@
-import { eq, desc, asc, like, and, inArray, sql, gte, lte } from "drizzle-orm";
+import { eq, desc, asc, like, and, or, inArray, sql, gte, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users,
@@ -497,8 +497,9 @@ export async function getOrdersByAffiliateCode(affiliateCode: string, limit = 50
   const staffRow = await db.select({ id: staff.id }).from(staff).where(eq(staff.affiliateCode, affiliateCode)).limit(1);
   if (!staffRow.length) return [];
   const staffId = staffRow[0].id;
+  // Bao gồm cả đơn trực tiếp (staffId) và đơn referral (last-click cookie)
   return db.select().from(orders)
-    .where(eq(orders.staffId, staffId))
+    .where(or(eq(orders.staffId, staffId), eq(orders.referredByStaffId, staffId)))
     .orderBy(desc(orders.createdAt))
     .limit(limit)
     .offset(offset);
@@ -511,12 +512,15 @@ export async function getStaffStatsByCode(affiliateCode: string) {
   if (!staffRow.length) return null;
   const s = staffRow[0];
   // Đếm đơn hàng theo trạng thái
+  // Bao gồm cả đơn trực tiếp và đơn referral (last-click 7 ngày)
   const allOrders = await db.select({
     total: orders.total,
     orderStatus: orders.orderStatus,
     paymentStatus: orders.paymentStatus,
     createdAt: orders.createdAt,
-  }).from(orders).where(eq(orders.staffId, s.id));
+    referredByStaffId: orders.referredByStaffId,
+    referredCommission: orders.referredCommission,
+  }).from(orders).where(or(eq(orders.staffId, s.id), eq(orders.referredByStaffId, s.id)));
 
   const totalOrders = allOrders.length;
   const deliveredOrders = allOrders.filter(o => o.orderStatus === 'delivered');

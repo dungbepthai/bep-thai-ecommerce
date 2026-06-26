@@ -408,12 +408,21 @@ export default function StaffPortal() {
               orders.map((order: any) => {
                 const status = STATUS_MAP[order.orderStatus] ?? STATUS_MAP.pending;
                 const commission = Number(staff.commission ?? 5);
-                const earned = order.orderStatus === "delivered" ? Number(order.total) * commission / 100 : 0;
+                // Đơn referral (last-click cookie): dùng referredCommission đã tính sẵn
+                const isReferral = order.referredByStaffId && order.referredByStaffId !== order.staffId;
+                const earned = order.orderStatus === "delivered"
+                  ? (isReferral ? Number(order.referredCommission ?? 0) : Number(order.total) * commission / 100)
+                  : 0;
                 return (
                   <div key={order.id} className="bg-white rounded-2xl p-4 shadow-sm">
                     <div className="flex items-start justify-between mb-2">
                       <div>
-                        <p className="font-semibold text-sm text-gray-800">{order.orderCode}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold text-sm text-gray-800">{order.orderCode}</p>
+                          {isReferral && (
+                            <span className="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded-full font-semibold">Referral</span>
+                          )}
+                        </div>
                         <p className="text-xs text-gray-400">{order.customerName} · {order.customerPhone}</p>
                       </div>
                       <span className={`flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full ${status.color}`}>

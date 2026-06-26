@@ -216,6 +216,67 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* ── Nguồn đơn từ nhân viên Affiliate ── */}
+      {(() => {
+        const referralStaff = [...(affiliateAll ?? [])]
+          .filter((r: any) => (r.referralOrderCount ?? 0) > 0)
+          .sort((a: any, b: any) => (b.referralOrderCount ?? 0) - (a.referralOrderCount ?? 0));
+        if (referralStaff.length === 0) return null;
+        const totalReferralOrders = referralStaff.reduce((s: number, r: any) => s + (r.referralOrderCount ?? 0), 0);
+        const totalReferralRevenue = referralStaff.reduce((s: number, r: any) => s + (r.referralRevenue ?? r.revenue ?? 0), 0);
+        return (
+          <div className="bg-white rounded-xl p-4 shadow-sm">
+            <div className="flex items-center gap-2 mb-1">
+              <Share2 className="w-4 h-4 text-orange-500" />
+              <h2 className="font-semibold text-gray-800 text-sm">Đơn hàng từ nhân viên Affiliate</h2>
+              <span className="ml-auto text-xs bg-orange-50 text-orange-600 px-2 py-0.5 rounded-full font-semibold">
+                {totalReferralOrders} đơn · {formatPrice(totalReferralRevenue)}
+              </span>
+            </div>
+            <p className="text-xs text-gray-400 mb-3">Xếp theo số đơn hàng được dẫn về (Last-click 7 ngày, tính toàn giỏ)</p>
+            <div className="overflow-x-auto -mx-1">
+              <table className="w-full text-sm min-w-[380px]">
+                <thead>
+                  <tr className="border-b border-gray-100">
+                    <th className="text-left text-xs text-gray-400 font-medium py-2 px-1">#</th>
+                    <th className="text-left text-xs text-gray-400 font-medium py-2 px-1">Nhân viên</th>
+                    <th className="text-right text-xs text-gray-400 font-medium py-2 px-1">Đơn</th>
+                    <th className="text-right text-xs text-gray-400 font-medium py-2 px-1">Doanh số</th>
+                    <th className="text-right text-xs text-gray-400 font-medium py-2 px-1">Hoa hồng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {referralStaff.map((r: any, i: number) => (
+                    <tr key={r.staffId} className="border-b border-gray-50 hover:bg-orange-50/30 transition-colors">
+                      <td className="py-2.5 px-1">
+                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                          i === 0 ? "bg-yellow-400 text-white" :
+                          i === 1 ? "bg-gray-300 text-white" :
+                          i === 2 ? "bg-orange-400 text-white" : "bg-gray-100 text-gray-500"
+                        }`}>{i + 1}</span>
+                      </td>
+                      <td className="py-2.5 px-1">
+                        <p className="text-xs font-semibold text-gray-800">{r.staffName}</p>
+                        <p className="text-xs text-gray-400 font-mono">{r.affiliateCode}</p>
+                      </td>
+                      <td className="py-2.5 px-1 text-right">
+                        <span className="text-sm font-bold text-orange-500">{r.referralOrderCount ?? 0}</span>
+                      </td>
+                      <td className="py-2.5 px-1 text-right">
+                        <span className="text-xs font-semibold text-gray-700">{formatPrice(r.referralRevenue ?? r.revenue ?? 0)}</span>
+                      </td>
+                      <td className="py-2.5 px-1 text-right">
+                        <span className="text-xs font-bold text-green-600">{formatPrice(r.referralCommission ?? 0)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ── Top sản phẩm bán chạy ── */}
       <div className="bg-white rounded-xl p-4 shadow-sm">
         <div className="flex items-center gap-2 mb-4">
