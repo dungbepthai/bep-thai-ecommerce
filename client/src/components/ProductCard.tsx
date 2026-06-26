@@ -64,7 +64,7 @@ export default function ProductCard({ product, onAddToCart, flashDiscountPercent
 
         {/* Info */}
         <div className="p-2.5">
-          <p className="text-xs text-gray-700 line-clamp-2 leading-tight mb-1.5 min-h-[2.5rem]">
+          <p className="text-xs text-gray-700 leading-tight mb-1.5" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: "2.5rem" }}>
             {product.name}
           </p>
 

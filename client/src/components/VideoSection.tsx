@@ -119,17 +119,19 @@ export default function VideoSection({ videoUrls }: { videoUrls: string[] }) {
   if (!videoUrls || videoUrls.length === 0) return null;
 
   return (
-    <div className="bg-white mt-2 px-4 py-4">
-      <h2 className="text-sm font-bold text-gray-800 mb-3">
-        Video từ nhà sáng tạo ({videoUrls.length})
-      </h2>
-      <div
-        className="flex gap-2 overflow-x-auto pb-2"
-        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-      >
-        {videoUrls.map((url, idx) => (
-          <VideoCard key={idx} url={url} />
-        ))}
+    <div className="bg-white mt-2 max-w-lg mx-auto">
+      <div className="px-4 py-4">
+        <h2 className="text-sm font-bold text-gray-800 mb-3">
+          Video từ nhà sáng tạo ({videoUrls.length})
+        </h2>
+        <div
+          className="flex gap-2 overflow-x-auto pb-2"
+          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        >
+          {videoUrls.map((url, idx) => (
+            <VideoCard key={idx} url={url} />
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -151,3 +151,9 @@
 - [x] Sửa validation trong AdminProducts: chấp nhận youtube.com/watch?v=, youtu.be/, youtube.com/shorts/
 - [x] Cập nhật UI tab Video: đổi tên "Video TikTok" → "Video", hỗ trợ cả TikTok và YouTube
 - [x] Icon hiển thị đúng theo platform (đỏ cho YouTube, đen cho TikTok)
+
+## Sửa lỗi giao diện storefront (bổ sung)
+- [x] Sửa bố cục desktop trang sản phẩm: các section Video/Đề xuất phải thẳng hàng với khối nội dung chính, không bị lệch toàn chiều rộng màn hình
+- [x] Sửa card sản phẩm mobile: tên sản phẩm không bị mất chữ/cắt bất thường ở danh sách 2 cột
+- [x] Rà soát lại chiều rộng wrapper storefront để desktop và mobile nhất quán giữa header, nội dung, video, đề xuất và footer
+- [x] Kiểm tra lại bằng ảnh chụp desktop + mobile sau khi sửa
