@@ -66,4 +66,5 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   credit_card: "Thẻ tín dụng",
   installment: "Trả góp",
   cod: "Thanh toán khi nhận hàng",
+  bank_transfer: "Chuyển khoản QR",
 };

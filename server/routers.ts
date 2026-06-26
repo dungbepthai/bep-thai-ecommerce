@@ -312,7 +312,7 @@ export const appRouter = router({
       .input(z.object({
         customerName: z.string().min(1),
         customerPhone: z.string().min(10),
-        customerEmail: z.string().email().optional(),
+        customerEmail: z.union([z.string().email(), z.literal("")]).optional(),
         shippingAddress: z.string().min(1),
         shippingCity: z.string().optional(),
         shippingDistrict: z.string().optional(),
