@@ -258,6 +258,7 @@ export const posts = mysqlTable("posts", {
   excerpt: text("excerpt"),
   content: text("content"),
   thumbnail: text("thumbnail"),
+  category: varchar("category", { length: 100 }).default("blog"),
   authorId: int("authorId"),
   isPublished: boolean("isPublished").default(false),
   metaTitle: varchar("metaTitle", { length: 255 }),

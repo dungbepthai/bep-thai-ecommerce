@@ -166,3 +166,13 @@
 - [ ] Trang PaymentCOD: hiển thị QR đặt cọc (đơn <10tr → 500K, đơn ≥10tr → 1tr) + hướng dẫn
 - [ ] Sau khi đặt hàng → redirect sang trang thanh toán tương ứng với orderId
 - [ ] Admin đơn hàng: hiển thị phương thức thanh toán và trạng thái đặt cọc
+
+## Module Blog đầy đủ (bổ sung)
+- [x] DB: thêm cột category vào bảng posts (đã có sẵn bảng posts)
+- [x] Migrate DB schema
+- [x] API: blog.list (public), blog.getBySlug (public), blog.adminList, blog.create, blog.update, blog.delete
+- [x] Trang Admin Blog (/admin/bai-viet): danh sách, thêm/sửa/xóa bài viết với Markdown editor
+- [x] Trang /blog: danh sách bài viết công khai, phân trang
+- [x] Trang /blog/:slug: chi tiết bài viết với SEO meta tags động
+- [x] Thêm link Blog vào navigation header storefront
+- [x] Nhập sẵn 20 bài SEO Fudeer T8 Turbo theo lịch đăng (27/6 - 1/7/2026)

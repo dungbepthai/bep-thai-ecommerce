@@ -67,6 +67,14 @@ export default function StorefrontHeader() {
             )}
           </Link>
         </div>
+        {/* Nav bar */}
+        <nav className="flex items-center gap-4 pb-2 text-sm overflow-x-auto scrollbar-none">
+          <Link href="/san-pham" className="flex-shrink-0 text-gray-600 hover:text-primary transition-colors font-medium">Sản phẩm</Link>
+          <Link href="/blog" className="flex-shrink-0 text-gray-600 hover:text-primary transition-colors font-medium">Blog</Link>
+          <Link href="/bai-viet/chinh-sach-van-chuyen" className="flex-shrink-0 text-gray-500 hover:text-primary transition-colors text-xs">Vận chuyển</Link>
+          <Link href="/bai-viet/chinh-sach-bao-hanh" className="flex-shrink-0 text-gray-500 hover:text-primary transition-colors text-xs">Bảo hành</Link>
+          <Link href="/bai-viet/chinh-sach-doi-tra" className="flex-shrink-0 text-gray-500 hover:text-primary transition-colors text-xs">Đổi trả</Link>
+        </nav>
       </div>
     </header>
   );

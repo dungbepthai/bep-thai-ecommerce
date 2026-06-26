@@ -863,6 +863,89 @@ export const appRouter = router({
         return { ok: true };
       }),
   }),
+
+  // ─── Blog ────────────────────────────────────────────────────────────────────
+  blog: router({
+    list: publicProcedure
+      .input(z.object({
+        page: z.number().min(1).default(1),
+        limit: z.number().min(1).max(50).default(12),
+        category: z.string().optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return db.getBlogPosts(input ?? {});
+      }),
+
+    getBySlug: publicProcedure
+      .input(z.object({ slug: z.string() }))
+      .query(async ({ input }) => {
+        const post = await db.getBlogPostBySlug(input.slug);
+        if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "Bài viết không tồn tại" });
+        return post;
+      }),
+
+    adminList: adminProcedure
+      .input(z.object({
+        page: z.number().min(1).default(1),
+        limit: z.number().min(1).max(100).default(20),
+      }).optional())
+      .query(async ({ input }) => {
+        return db.getAdminBlogPosts(input ?? {});
+      }),
+
+    create: adminProcedure
+      .input(z.object({
+        title: z.string().min(1),
+        slug: z.string().min(1),
+        content: z.string().optional(),
+        excerpt: z.string().optional(),
+        thumbnail: z.string().optional(),
+        category: z.string().default("blog"),
+        isPublished: z.boolean().default(false),
+        metaTitle: z.string().optional(),
+        metaDescription: z.string().optional(),
+        publishedAt: z.date().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await db.createBlogPost(input);
+        return { ok: true };
+      }),
+
+    update: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        title: z.string().min(1).optional(),
+        slug: z.string().min(1).optional(),
+        content: z.string().optional(),
+        excerpt: z.string().optional(),
+        thumbnail: z.string().optional(),
+        category: z.string().optional(),
+        isPublished: z.boolean().optional(),
+        metaTitle: z.string().optional(),
+        metaDescription: z.string().optional(),
+        publishedAt: z.date().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...data } = input;
+        await db.updateBlogPost(id, data);
+        return { ok: true };
+      }),
+
+    delete: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        await db.deleteBlogPost(input.id);
+        return { ok: true };
+      }),
+
+    getById: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const post = await db.getBlogPostById(input.id);
+        if (!post) throw new TRPCError({ code: "NOT_FOUND" });
+        return post;
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

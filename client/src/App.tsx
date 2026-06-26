@@ -30,6 +30,8 @@ import StaffLogin from "./pages/staff/StaffLogin";
 import StaffPortal from "./pages/staff/StaffPortal";
 import AdminLogin from "./pages/admin/AdminLogin";
 import PaymentQR from "./pages/PaymentQR";
+import BlogPage from "./pages/BlogPage";
+import BlogPostPage from "./pages/BlogPostPage";
 
 // Guard: kiểm tra cookie bt_admin, nếu chưa đăng nhập redirect về /admin/dang-nhap
 function AdminGuard({ children }: { children: React.ReactNode }) {
@@ -63,6 +65,8 @@ function Router() {
       <Route path="/dang-nhap" component={UnifiedLoginPage} />
       <Route path="/tai-khoan" component={CustomerAccount} />
       <Route path="/bai-viet/:slug" component={PostPage} />
+      <Route path="/blog" component={BlogPage} />
+      <Route path="/blog/:slug" component={BlogPostPage} />
       <Route path="/nhan-vien/dang-nhap" component={StaffLogin} />
       <Route path="/nhan-vien/portal" component={StaffPortal} />
 

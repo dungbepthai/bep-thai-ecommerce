@@ -872,3 +872,84 @@ export async function setSystemConfig(key: string, value: string): Promise<void>
   await db.insert(systemConfig).values({ key, value })
     .onDuplicateKeyUpdate({ set: { value } });
 }
+
+// ─── Blog Posts ───────────────────────────────────────────────────────────────
+export async function getBlogPosts({ page = 1, limit = 12, category }: { page?: number; limit?: number; category?: string } = {}) {
+  const db = await getDb();
+  if (!db) return { posts: [], total: 0 };
+  const offset = (page - 1) * limit;
+  const now = new Date();
+  const baseWhere = category
+    ? and(eq(posts.isPublished, true), eq(posts.category, category), lte(posts.publishedAt, now))
+    : and(eq(posts.isPublished, true), lte(posts.publishedAt, now));
+  const rows = await db.select().from(posts)
+    .where(baseWhere)
+    .orderBy(desc(posts.publishedAt))
+    .limit(limit)
+    .offset(offset);
+  const countRows = await db.select({ count: sql<number>`count(*)` }).from(posts).where(baseWhere);
+  return { posts: rows, total: Number(countRows[0]?.count ?? 0) };
+}
+
+export async function getBlogPostBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(posts).where(eq(posts.slug, slug)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getAdminBlogPosts({ page = 1, limit = 20 }: { page?: number; limit?: number } = {}) {
+  const db = await getDb();
+  if (!db) return { posts: [], total: 0 };
+  const offset = (page - 1) * limit;
+  const rows = await db.select().from(posts).orderBy(desc(posts.createdAt)).limit(limit).offset(offset);
+  const countRows = await db.select({ count: sql<number>`count(*)` }).from(posts);
+  return { posts: rows, total: Number(countRows[0]?.count ?? 0) };
+}
+
+export async function createBlogPost(data: {
+  title: string; slug: string; content?: string; excerpt?: string;
+  thumbnail?: string; category?: string; authorId?: number;
+  isPublished?: boolean; metaTitle?: string; metaDescription?: string;
+  publishedAt?: Date;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const result = await db.insert(posts).values({
+    title: data.title,
+    slug: data.slug,
+    content: data.content ?? null,
+    excerpt: data.excerpt ?? null,
+    thumbnail: data.thumbnail ?? null,
+    category: data.category ?? "blog",
+    authorId: data.authorId ?? null,
+    isPublished: data.isPublished ?? false,
+    metaTitle: data.metaTitle ?? null,
+    metaDescription: data.metaDescription ?? null,
+    publishedAt: data.publishedAt ?? null,
+  });
+  return result;
+}
+
+export async function updateBlogPost(id: number, data: Partial<{
+  title: string; slug: string; content: string; excerpt: string;
+  thumbnail: string; category: string; isPublished: boolean;
+  metaTitle: string; metaDescription: string; publishedAt: Date;
+}>) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.update(posts).set(data).where(eq(posts.id, id));
+}
+
+export async function deleteBlogPost(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(posts).where(eq(posts.id, id));
+}
+
+export async function getBlogPostById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(posts).where(eq(posts.id, id)).limit(1);
+  return rows[0] ?? null;
+}
