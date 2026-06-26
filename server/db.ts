@@ -100,7 +100,14 @@ export async function getProducts(opts: {
     db.select().from(products).where(where).orderBy(orderBy).limit(opts.limit ?? 20).offset(opts.offset ?? 0),
     db.select({ count: sql<number>`count(*)` }).from(products).where(where),
   ]);
-  return { items, total: Number(countResult[0]?.count ?? 0) };
+  // Attach primary image URL for each product
+  const itemsWithImages = await Promise.all(items.map(async (p) => {
+    const imgs = await db!.select({ url: productImages.url }).from(productImages)
+      .where(and(eq(productImages.productId, p.id), eq(productImages.isPrimary, 1)))
+      .limit(1);
+    return { ...p, primaryImageUrl: imgs[0]?.url ?? null };
+  }));
+  return { items: itemsWithImages, total: Number(countResult[0]?.count ?? 0) };
 }
 
 export async function getProductBySlug(slug: string) {
@@ -682,4 +689,23 @@ export async function updateCustomerPassword(id: number, passwordHash: string) {
   const db = await getDb();
   if (!db) return;
   await db.update(customers).set({ passwordHash } as any).where(eq(customers.id, id));
+}
+
+// ─── Product Images Write ─────────────────────────────────────────────────────
+export async function setProductImages(productId: number, imageUrls: { url: string; altText?: string }[]) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  // Xóa ảnh cũ
+  await db.delete(productImages).where(eq(productImages.productId, productId));
+  if (imageUrls.length === 0) return [];
+  // Chèn ảnh mới theo thứ tự
+  const rows = imageUrls.map((img, i) => ({
+    productId,
+    url: img.url,
+    altText: img.altText ?? null,
+    sortOrder: i,
+    isPrimary: i === 0 ? 1 : 0,
+  }));
+  await db.insert(productImages).values(rows as any);
+  return rows;
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `product_images` ADD `is_primary` int DEFAULT 0;

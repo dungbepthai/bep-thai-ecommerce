@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -112,7 +112,7 @@ export default function AdminProducts() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div className="w-10 h-10 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0">
-                          <img src={`https://images.unsplash.com/photo-1556911220-bff31c812dba?w=80&q=80&sig=${product.id}`} alt="" className="w-full h-full object-cover" />
+                          <img src={(product as any).primaryImageUrl || `https://images.unsplash.com/photo-1556911220-bff31c812dba?w=80&q=80&sig=${product.id}`} alt="" className="w-full h-full object-cover" />
                         </div>
                         <div className="min-w-0">
                           <p className="font-medium text-gray-800 truncate max-w-[160px]">{product.name}</p>
@@ -238,6 +238,86 @@ function MediaManager({ product, onSave, isPending }: {
   const [newUrl, setNewUrl] = useState("");
   const [urlError, setUrlError] = useState("");
 
+  // Image upload state
+  const [images, setImages] = useState<{ url: string; file?: File; preview: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const utils = trpc.useUtils();
+
+  // Load existing images
+  const { data: existingImages } = trpc.products.byId.useQuery({ id: product.id });
+  useEffect(() => {
+    if (existingImages) {
+      // Reset images mỗi khi load xong (kể cả khi không có ảnh)
+      setImages((existingImages.images ?? []).map((img: any) => ({ url: img.url, preview: img.url })));
+    }
+  }, [existingImages]);
+
+  const uploadImageMutation = trpc.products.uploadImage.useMutation();
+  const setImagesMutation = trpc.products.setImages.useMutation({
+    onSuccess: () => {
+      toast.success("Đã lưu ảnh sản phẩm");
+      utils.products.adminList.invalidate();
+      utils.products.byId.invalidate({ id: product.id });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
+    setUploading(true);
+    const newImgs: { url: string; preview: string }[] = [];
+    for (const file of files) {
+      try {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve((reader.result as string).split(',')[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const result = await uploadImageMutation.mutateAsync({
+          productId: product.id,
+          base64,
+          mimeType: file.type || 'image/jpeg',
+          filename: file.name,
+        });
+        newImgs.push({ url: result.url, preview: result.url });
+      } catch (err: any) {
+        toast.error(`Lỗi upload ${file.name}: ${err.message}`);
+      }
+    }
+    setImages(prev => [...prev, ...newImgs]);
+    setUploading(false);
+    e.target.value = '';
+  };
+
+  const removeImage = (idx: number) => {
+    setImages(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const dragIdx = useRef<number | null>(null);
+
+  const handleDragStart = (idx: number) => { dragIdx.current = idx; };
+  const handleDragOver = (e: React.DragEvent, idx: number) => {
+    e.preventDefault();
+    if (dragIdx.current === null || dragIdx.current === idx) return;
+    setImages(prev => {
+      const arr = [...prev];
+      const [moved] = arr.splice(dragIdx.current!, 1);
+      arr.splice(idx, 0, moved);
+      dragIdx.current = idx;
+      return arr;
+    });
+  };
+  const handleDragEnd = () => { dragIdx.current = null; };
+
+  const handleSaveImages = () => {
+    setImagesMutation.mutate({
+      productId: product.id,
+      images: images.map(img => ({ url: img.url })),
+    });
+  };
+
   const addVideo = () => {
     const url = newUrl.trim();
     if (!url) return;
@@ -273,13 +353,74 @@ function MediaManager({ product, onSave, isPending }: {
         </TabsList>
 
         {/* Images tab */}
-        <TabsContent value="images" className="mt-3">
-          <div className="rounded-lg border border-dashed border-gray-200 p-6 text-center">
-            <Image className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-            <p className="text-sm text-gray-500 mb-1">Upload ảnh sản phẩm</p>
-            <p className="text-xs text-gray-400">Tính năng upload ảnh đang phát triển.</p>
-            <p className="text-xs text-gray-400 mt-1">Hiện tại ảnh được lấy từ Unsplash placeholder.</p>
-          </div>
+        <TabsContent value="images" className="mt-3 space-y-3">
+          {/* Upload zone */}
+          <label className="block cursor-pointer">
+            <div className="rounded-xl border-2 border-dashed border-orange-200 bg-orange-50 hover:bg-orange-100 transition-colors p-5 text-center">
+              {uploading ? (
+                <>
+                  <div className="w-8 h-8 border-2 border-orange-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                  <p className="text-sm text-orange-600">Đang upload...</p>
+                </>
+              ) : (
+                <>
+                  <Image className="w-8 h-8 mx-auto mb-2 text-orange-400" />
+                  <p className="text-sm font-medium text-orange-700">Chọn ảnh để upload</p>
+                  <p className="text-xs text-orange-400 mt-0.5">JPG, PNG, WEBP — tối đa 10MB/ảnh</p>
+                </>
+              )}
+            </div>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={handleFileSelect}
+              disabled={uploading}
+            />
+          </label>
+
+          {/* Image grid */}
+          {images.length > 0 && (
+            <div className="grid grid-cols-3 gap-2">
+              {images.map((img, idx) => (
+                <div
+                  key={idx}
+                  draggable
+                  onDragStart={() => handleDragStart(idx)}
+                  onDragOver={(e) => handleDragOver(e, idx)}
+                  onDragEnd={handleDragEnd}
+                  className="relative group aspect-square rounded-lg overflow-hidden border border-gray-200 bg-gray-50 cursor-grab active:cursor-grabbing"
+                >
+                  <img src={img.preview} alt="" className="w-full h-full object-cover pointer-events-none" />
+                  {idx === 0 && (
+                    <span className="absolute top-1 left-1 bg-orange-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">Chính</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeImage(idx)}
+                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {images.length === 0 && !uploading && (
+            <p className="text-xs text-gray-400 text-center">Chưa có ảnh nào. Chọn file để upload.</p>
+          )}
+
+          {/* Save images button */}
+          <Button
+            type="button"
+            onClick={handleSaveImages}
+            disabled={setImagesMutation.isPending || uploading}
+            className="w-full bg-orange-500 hover:bg-orange-600 text-white"
+          >
+            {setImagesMutation.isPending ? "Đang lưu..." : `Lưu ${images.length} ảnh`}
+          </Button>
         </TabsContent>
 
         {/* Videos tab */}

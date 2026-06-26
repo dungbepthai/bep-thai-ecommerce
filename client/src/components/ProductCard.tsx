@@ -13,6 +13,7 @@ interface Product {
   reviewCount: number;
   isNew?: boolean;
   isFeatured?: boolean;
+  primaryImageUrl?: string | null;
 }
 
 interface ProductCardProps {
@@ -33,7 +34,7 @@ export default function ProductCard({ product, onAddToCart, flashDiscountPercent
         {/* Image */}
         <div className="relative aspect-square bg-gray-100 overflow-hidden">
           <img
-            src={`https://images.unsplash.com/photo-1556911220-bff31c812dba?w=400&q=80&sig=${product.id}`}
+            src={product.primaryImageUrl || `https://images.unsplash.com/photo-1556911220-bff31c812dba?w=400&q=80&sig=${product.id}`}
             alt={product.name}
             className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
             loading="lazy"

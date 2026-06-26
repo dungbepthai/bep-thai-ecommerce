@@ -117,6 +117,31 @@ export const appRouter = router({
     delete: adminProcedure
       .input(z.object({ id: z.number() }))
       .mutation(({ input }) => db.deleteProduct(input.id)),
+
+    // Upload ảnh sản phẩm (base64) lên S3
+    uploadImage: adminProcedure
+      .input(z.object({
+        productId: z.number(),
+        base64: z.string().min(1),
+        mimeType: z.string().default("image/jpeg"),
+        filename: z.string().default("product.jpg"),
+      }))
+      .mutation(async ({ input }) => {
+        const { storagePut } = await import('./storage');
+        const buf = Buffer.from(input.base64, 'base64');
+        const ext = input.filename.split('.').pop() ?? 'jpg';
+        const key = `products/${input.productId}/${Date.now()}.${ext}`;
+        const { url } = await storagePut(key, buf, input.mimeType);
+        return { url };
+      }),
+
+    // Lưu danh sách ảnh cho sản phẩm
+    setImages: adminProcedure
+      .input(z.object({
+        productId: z.number(),
+        images: z.array(z.object({ url: z.string(), altText: z.string().optional() })),
+      }))
+      .mutation(({ input }) => db.setProductImages(input.productId, input.images)),
   }),
 
   // ─── Brands & Categories ────────────────────────────────────────────────────

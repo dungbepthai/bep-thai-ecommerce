@@ -105,6 +105,7 @@ export const productImages = mysqlTable("product_images", {
   url: text("url").notNull(),
   altText: varchar("altText", { length: 255 }),
   sortOrder: int("sortOrder").default(0),
+  isPrimary: int("is_primary").default(0),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

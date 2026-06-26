@@ -86,3 +86,8 @@
 - [x] Trang /dang-nhap: form SĐT + mật khẩu, gọi loginUnified, redirect đúng role
 - [x] App.tsx: route /dang-nhap trỏ tới UnifiedLoginPage thay vì CustomerLogin
 - [x] StorefrontHeader: icon người dùng link tới /dang-nhap (đã đúng)
+
+## Upload ảnh sản phẩm (bổ sung)
+- [x] API: products.uploadImage — nhận base64/multipart, lưu S3, trả về URL
+- [x] Admin: UI upload ảnh thực (chọn file, preview, xóa, sắp xếp thứ tự)
+- [x] Admin: lưu danh sách URL ảnh vào product_images khi save sản phẩm
