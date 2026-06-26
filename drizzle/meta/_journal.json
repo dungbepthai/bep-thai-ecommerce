@@ -50,6 +50,13 @@
       "when": 1782441698887,
       "tag": "0006_fresh_sasquatch",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1782454440256,
+      "tag": "0007_perfect_vin_gonzales",
+      "breakpoints": true
     }
   ]
 }

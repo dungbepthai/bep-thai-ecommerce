@@ -13,6 +13,7 @@ const SOURCE_LABEL: Record<string, string> = {
   youtube: "YouTube",
   google: "Google / SEO",
   direct: "Trực tiếp",
+  affiliate: "👥 Nhân viên Affiliate",
   other: "Khác",
 };
 
@@ -23,6 +24,7 @@ const SOURCE_COLOR: Record<string, string> = {
   youtube: "#ff0000",
   google: "#34a853",
   direct: "#6b7280",
+  affiliate: "#f97316",
   other: "#9ca3af",
 };
 
@@ -136,7 +138,10 @@ export default function AdminDashboard() {
                     <span className="flex items-center justify-end gap-1"><ShoppingBag className="w-3 h-3" />Đơn</span>
                   </th>
                   <th className="text-right text-xs text-gray-400 font-medium py-2 px-1">
-                    <span className="flex items-center justify-end gap-1"><DollarSign className="w-3 h-3" />Doanh số</span>
+                    <span className="flex items-center justify-end gap-1"><Share2 className="w-3 h-3" />Referral</span>
+                  </th>
+                  <th className="text-right text-xs text-gray-400 font-medium py-2 px-1">
+                    <span className="flex items-center justify-end gap-1"><DollarSign className="w-3 h-3" />Hoa hồng</span>
                   </th>
                 </tr>
               </thead>
@@ -164,7 +169,18 @@ export default function AdminDashboard() {
                       <span className="text-xs text-gray-600">{r.orderCount}</span>
                     </td>
                     <td className="py-2.5 px-1 text-right">
-                      <span className="text-xs font-semibold text-green-600">{formatPrice(r.revenue)}</span>
+                      {(r as any).referralOrderCount > 0 ? (
+                        <span className="text-xs font-semibold text-orange-500">{(r as any).referralOrderCount} đơn</span>
+                      ) : (
+                        <span className="text-xs text-gray-300">—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-1 text-right">
+                      {(r as any).referralCommission > 0 ? (
+                        <span className="text-xs font-bold text-green-600">{formatPrice((r as any).referralCommission)}</span>
+                      ) : (
+                        <span className="text-xs text-gray-300">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}

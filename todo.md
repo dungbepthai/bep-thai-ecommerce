@@ -135,3 +135,14 @@
 ### 6. Heartbeat backup tự động
 - [ ] Tạo 3 Heartbeat jobs: 12:00, 18:00, 23:00 giờ VN (UTC: 05:00, 11:00, 16:00)
 - [ ] Lưu task_uid vào DB config
+
+## Hệ thống Attribution Affiliate 3 quy tắc
+- [ ] DB: thêm cột referred_by_staff_id vào bảng orders
+- [ ] DB: thêm cột referred_commission vào bảng orders (hoa hồng tính trên tổng đơn)
+- [ ] Backend /ref/:slug: set cookie bt_ref=staffId, maxAge 7 ngày (last-click ghi đè)
+- [ ] Backend checkout: đọc cookie bt_ref, gán referred_by_staff_id vào đơn, tính hoa hồng toàn giỏ
+- [ ] Quy tắc Affiliate > Ads: cookie bt_ref không bị xóa bởi UTM ads
+- [ ] Frontend: truyền ref cookie khi gọi API tạo đơn hàng
+- [ ] Admin Dashboard: bảng "Nguồn đơn từ nhân viên" — xếp hạng theo số đơn + doanh số
+- [ ] Portal nhân viên: hiển thị đơn hàng được gán (cross-sell included)
+- [ ] Tạo 3 Heartbeat jobs backup: 12:00, 18:00, 23:00 giờ VN (sau khi deploy)

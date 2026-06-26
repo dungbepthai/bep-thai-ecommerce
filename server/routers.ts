@@ -326,6 +326,7 @@ export const appRouter = router({
         source: z.string().optional(),
         affiliateCode: z.string().optional(),
         notes: z.string().optional(),
+        referredByStaffId: z.number().optional(), // Từ cookie bt_ref (frontend gửi lên)
         items: z.array(z.object({
           productId: z.number(),
           productName: z.string(),
@@ -335,9 +336,23 @@ export const appRouter = router({
           originalPrice: z.number().optional(),
         })),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
         const { items, ...orderData } = input;
-        const order = await db.createOrder(orderData, items);
+
+        // Quy tắc 2: Cross-selling — tính hoa hồng trên toàn bộ giỏ hàng
+        // Quy tắc 3: Affiliate > Ads — nếu có referredByStaffId thì không ghi đè bởi source ads
+        let referredByStaffId = orderData.referredByStaffId;
+        let referredCommission = 0;
+        if (referredByStaffId) {
+          const staffRow = await db.getStaffById(referredByStaffId).catch(() => null);
+          const commissionRate = staffRow?.commission ? Number(staffRow.commission) / 100 : 0.05;
+          referredCommission = Math.round(orderData.total * commissionRate);
+        }
+
+        const order = await db.createOrder(
+          { ...orderData, referredByStaffId, referredCommission },
+          items
+        );
         // Notify owner
         await notifyOwner({
           title: `🛒 Đơn hàng mới: ${order?.orderCode}`,

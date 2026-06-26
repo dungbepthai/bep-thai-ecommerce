@@ -206,6 +206,8 @@ export const orders = mysqlTable("orders", {
   source: varchar("source", { length: 100 }).default("website"),
   staffId: int("staffId"),
   affiliateCode: varchar("affiliateCode", { length: 50 }),
+  referredByStaffId: int("referredByStaffId"),
+  referredCommission: decimal("referredCommission", { precision: 15, scale: 0 }).default("0"),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

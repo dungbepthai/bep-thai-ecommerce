@@ -129,6 +129,15 @@ async function startServer() {
         source,
       }).catch(e => console.error("[Affiliate] click record error:", e));
 
+      // Quy tắc 1: Last-click wins — set cookie bt_ref 7 ngày (ghi đè mọi click trước)
+      // Quy tắc 3: Affiliate > Ads — cookie này không bị xóa bởi UTM params
+      res.cookie("bt_ref", String(link.staffId), {
+        httpOnly: false, // Frontend cần đọc để gắn vào đơn hàng
+        maxAge: 60 * 60 * 24 * 7, // 7 ngày
+        sameSite: "lax",
+        path: "/",
+      });
+
       // Tìm slug sản phẩm để redirect
       const dbConn = await db.getDb();
       let productSlug = "";
@@ -138,7 +147,7 @@ async function startServer() {
         const rows = await dbConn.select({ slug: productsTable.slug }).from(productsTable).where(eq(productsTable.id, link.productId)).limit(1);
         productSlug = rows[0]?.slug || "";
       }
-      const dest = productSlug ? `/san-pham/${productSlug}?ref=${slug}` : `/?ref=${slug}`;
+      const dest = productSlug ? `/san-pham/${productSlug}` : `/`;
       return res.redirect(302, dest);
     } catch (err) {
       console.error("[Affiliate] redirect error:", err);

@@ -18,10 +18,19 @@ const PAYMENT_OPTIONS: { key: PaymentMethod; label: string; icon: React.ReactNod
   { key: "cod", label: "Thanh toán khi nhận hàng", icon: <Wallet className="w-5 h-5 text-orange-500" />, desc: "Trả tiền mặt khi nhận hàng" },
 ];
 
+// Helper: đọc cookie bt_ref (affiliate last-click 7 ngày)
+function getAffiliateCookie(): number | undefined {
+  const match = document.cookie.match(/(?:^|;\s*)bt_ref=([^;]+)/);
+  const val = match ? parseInt(match[1], 10) : NaN;
+  return isNaN(val) ? undefined : val;
+}
+
 export default function CheckoutPage() {
   const [, navigate] = useLocation();
   const sessionId = useMemo(() => getSessionId(), []);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
+  // Quy tắc 1: Last-click wins — đọc cookie bt_ref tại thời điểm đặt hàng
+  const referredByStaffId = useMemo(() => getAffiliateCookie(), []);
   const [form, setForm] = useState({
     customerName: "",
     customerPhone: "",
@@ -64,7 +73,9 @@ export default function CheckoutPage() {
       discount: 0,
       total,
       paymentMethod,
-      source: "website",
+      // Quy tắc 3: Affiliate > Ads — nếu có cookie affiliate thì ghi đè source
+      source: referredByStaffId ? "affiliate" : "website",
+      referredByStaffId,
       items: cartItems.map((item) => ({
         productId: item.productId,
         productName: item.product?.name ?? "",

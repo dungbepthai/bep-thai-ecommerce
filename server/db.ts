@@ -802,8 +802,15 @@ export async function getAllAffiliateStats() {
   const clicks = await db.select().from(affiliateClicks);
   // Lấy tất cả nhân viên
   const staffList = await db.select({ id: staff.id, name: staff.name, affiliateCode: staff.affiliateCode }).from(staff);
-  // Lấy doanh số theo staffId từ orders
+  // Lấy doanh số theo staffId từ orders (direct assign)
   const staffOrders = await db.select({ staffId: orders.staffId, revenue: sql<number>`sum(total)`, orderCount: sql<number>`count(*)` }).from(orders).where(sql`staffId IS NOT NULL`).groupBy(orders.staffId);
+  // Lấy doanh số từ referral (cookie bt_ref — cross-selling)
+  const referralOrders = await db.select({
+    staffId: orders.referredByStaffId,
+    revenue: sql<number>`sum(total)`,
+    orderCount: sql<number>`count(*)`,
+    commission: sql<number>`sum(referredCommission)`,
+  }).from(orders).where(sql`referredByStaffId IS NOT NULL`).groupBy(orders.referredByStaffId);
 
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const staffMap: Record<number, { totalClicks: number; weekClicks: number; sourceBreakdown: Record<string, number> }> = {};
@@ -820,16 +827,31 @@ export async function getAllAffiliateStats() {
     if (o.staffId) staffOrderMap[o.staffId] = { revenue: Number(o.revenue ?? 0), orderCount: Number(o.orderCount ?? 0) };
   }
 
+  // Referral orders map (từ cookie bt_ref)
+  const referralMap: Record<number, { revenue: number; orderCount: number; commission: number }> = {};
+  for (const o of referralOrders) {
+    if (o.staffId) referralMap[o.staffId] = {
+      revenue: Number(o.revenue ?? 0),
+      orderCount: Number(o.orderCount ?? 0),
+      commission: Number(o.commission ?? 0),
+    };
+  }
+
   return staffList.map(s => ({
     staffId: s.id,
     staffName: s.name,
     affiliateCode: s.affiliateCode,
     totalClicks: staffMap[s.id]?.totalClicks ?? 0,
     weekClicks: staffMap[s.id]?.weekClicks ?? 0,
+    // Doanh số trực tiếp (staffId)
     revenue: staffOrderMap[s.id]?.revenue ?? 0,
     orderCount: staffOrderMap[s.id]?.orderCount ?? 0,
+    // Doanh số từ referral link (cookie bt_ref — cross-selling)
+    referralRevenue: referralMap[s.id]?.revenue ?? 0,
+    referralOrderCount: referralMap[s.id]?.orderCount ?? 0,
+    referralCommission: referralMap[s.id]?.commission ?? 0,
     topSource: Object.entries(staffMap[s.id]?.sourceBreakdown ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'direct',
-  })).sort((a, b) => b.totalClicks - a.totalClicks);
+  })).sort((a, b) => (b.totalClicks + b.referralOrderCount * 10) - (a.totalClicks + a.referralOrderCount * 10));
 }
 
 // ─── System Config ────────────────────────────────────────────────────────────
