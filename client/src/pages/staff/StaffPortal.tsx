@@ -327,6 +327,45 @@ export default function StaffPortal() {
                   </div>
                 )}
 
+                {/* Biểu đồ 7 ngày */}
+                {affiliateStats.byDay && affiliateStats.byDay.length > 0 && (() => {
+                  // Lấy 7 ngày gần nhất
+                  const today = new Date();
+                  const days7 = Array.from({ length: 7 }, (_, i) => {
+                    const d = new Date(today);
+                    d.setDate(d.getDate() - (6 - i));
+                    return d.toISOString().slice(0, 10);
+                  });
+                  const dayMap: Record<string, number> = {};
+                  (affiliateStats.byDay as { date: string; count: number }[]).forEach(d => { dayMap[d.date] = d.count; });
+                  const maxVal = Math.max(...days7.map(d => dayMap[d] ?? 0), 1);
+                  return (
+                    <div className="bg-white rounded-2xl p-4 shadow-sm">
+                      <p className="text-sm font-semibold text-gray-700 mb-4">Click 7 ngày gần nhất</p>
+                      <div className="flex items-end gap-1.5 h-24">
+                        {days7.map(date => {
+                          const val = dayMap[date] ?? 0;
+                          const pct = Math.round((val / maxVal) * 100);
+                          const label = new Date(date).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+                          const isToday = date === today.toISOString().slice(0, 10);
+                          return (
+                            <div key={date} className="flex-1 flex flex-col items-center gap-1">
+                              {val > 0 && <span className="text-xs font-bold text-primary">{val}</span>}
+                              <div className="w-full flex flex-col justify-end" style={{ height: 64 }}>
+                                <div
+                                  className={`w-full rounded-t-lg transition-all ${isToday ? "bg-primary" : "bg-primary/30"}`}
+                                  style={{ height: `${Math.max(pct, val > 0 ? 8 : 0)}%` }}
+                                />
+                              </div>
+                              <span className={`text-xs ${isToday ? "text-primary font-semibold" : "text-gray-400"}`}>{label.replace("/2026", "")}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Top sản phẩm */}
                 {affiliateStats.topProducts && affiliateStats.topProducts.length > 0 && (
                   <div className="bg-white rounded-2xl p-4 shadow-sm">
