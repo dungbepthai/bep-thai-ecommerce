@@ -531,7 +531,7 @@ export const appRouter = router({
   unifiedAuth: router({
     login: publicProcedure
       .input(z.object({
-        phone: z.string().min(9).max(15),
+        phone: z.string().min(1).max(50),
         password: z.string().min(1),
       }))
       .mutation(async ({ input, ctx }) => {
