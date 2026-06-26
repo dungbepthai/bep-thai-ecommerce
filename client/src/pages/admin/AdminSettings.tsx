@@ -12,8 +12,8 @@ export default function AdminSettings() {
     googleAds: "",
     googleAnalytics: "",
   });
-  const { data: sheetsConfig, refetch: refetchSheets } = trpc.settings.getSheetsSync.useQuery();
-  const { data: backupInfo, refetch: refetchBackupInfo } = trpc.settings.getBackupInfo.useQuery();
+  const { data: sheetsConfig, refetch: refetchSheets, error: sheetsSyncError } = trpc.settings.getSheetsSync.useQuery(undefined, { retry: false });
+  const { data: backupInfo, refetch: refetchBackupInfo, error: backupInfoError } = trpc.settings.getBackupInfo.useQuery(undefined, { retry: false });
   const [sheetsForm, setSheetsForm] = useState({
     sheetId: "",
     syncOrders: true,
@@ -156,6 +156,15 @@ export default function AdminSettings() {
                     <p className="text-xs text-green-600 mt-1">Backup gần nhất: {new Date(backupInfo.lastSyncAt).toLocaleString("vi-VN")}</p>
                   )}
                 </div>
+              </div>
+            </div>
+            {/* Cảnh báo khi chạy trên production */}
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-3">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-700">
+                  Chức năng backup Google Sheets được quản lý tự động bởi hệ thống. Nếu cần xuất dữ liệu, hãy nhấn nút bên dưới — quá trình có thể mất 30-60 giây.
+                </p>
               </div>
             </div>
 

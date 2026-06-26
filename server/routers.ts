@@ -807,21 +807,28 @@ export const appRouter = router({
         db.getCustomers({ limit: 10000 }).then(r => r?.items ?? []),
         db.getProducts({ limit: 10000 }).then(r => r?.items ?? []),
       ]);
-      const results = await syncToSheets(
-        { sheetId: BEPTHAIMALL_SHEET_ID, syncOrders: true, syncCustomers: true, syncProducts: true },
-        { orders: ordersResult, customers: customersResult, products: productsResult }
-      );
-      // Cập nhật sheetId vào config nếu chưa có
-      await db.updateSheetsSyncConfig({ sheetId: BEPTHAIMALL_SHEET_ID, isActive: true, syncOrders: true, syncCustomers: true, syncProducts: true });
-      return { ok: true, results, sheetUrl: BEPTHAIMALL_SHEET_URL, syncedAt: new Date().toISOString() };
+      try {
+        const results = await syncToSheets(
+          { sheetId: BEPTHAIMALL_SHEET_ID, syncOrders: true, syncCustomers: true, syncProducts: true },
+          { orders: ordersResult, customers: customersResult, products: productsResult }
+        );
+        await db.updateSheetsSyncConfig({ sheetId: BEPTHAIMALL_SHEET_ID, isActive: true, syncOrders: true, syncCustomers: true, syncProducts: true });
+        return { ok: true, results, sheetUrl: BEPTHAIMALL_SHEET_URL, syncedAt: new Date().toISOString() };
+      } catch (err: any) {
+        // gws CLI không khả dụng trên production — chỉ hoạt động trong môi trường dev
+        const msg = err?.message ?? String(err);
+        if (msg.includes('gws') || msg.includes('ENOENT') || msg.includes('not found')) {
+          throw new Error('Chức năng backup Google Sheets chỉ khả dụng trong môi trường phát triển (sandbox). Vui lòng liên hệ quản trị viên để backup thủ công.');
+        }
+        throw err;
+      }
     }),
 
     getBackupInfo: adminProcedure.query(async () => {
-      const { BEPTHAIMALL_SHEET_URL, BEPTHAIMALL_SHEET_ID } = await import('./sheets');
       const config = await db.getSheetsSyncConfig();
       return {
-        sheetUrl: BEPTHAIMALL_SHEET_URL,
-        sheetId: BEPTHAIMALL_SHEET_ID,
+        sheetUrl: "https://docs.google.com/spreadsheets/d/1WntAoSiLjgTFdHGQvDWe6IArV9MtKmDJT0ANZJzKMNk/edit",
+        sheetId: "1WntAoSiLjgTFdHGQvDWe6IArV9MtKmDJT0ANZJzKMNk",
         isActive: config?.isActive ?? false,
         lastSyncAt: config?.lastSyncAt ?? null,
       };
