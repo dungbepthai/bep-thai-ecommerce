@@ -113,7 +113,7 @@ export default function UnifiedLoginPage() {
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0966388746 hoặc admin"
+                  placeholder="Số điện thoại hoặc tên đăng nhập"
                   className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 focus:border-orange-400 transition-all"
                   autoComplete="username"
                   inputMode="tel"
@@ -161,27 +161,6 @@ export default function UnifiedLoginPage() {
             </button>
           </form>
 
-          {/* Roles info */}
-          <div className="mt-5 space-y-2">
-            <p className="text-xs text-center text-gray-400 mb-3">Hệ thống tự nhận diện vai trò của bạn</p>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-                <ShieldCheck className="w-5 h-5 text-red-500 mx-auto mb-1" />
-                <p className="text-xs font-medium text-gray-700">Admin</p>
-                <p className="text-[10px] text-gray-400">Trang quản trị</p>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-                <Users className="w-5 h-5 text-blue-500 mx-auto mb-1" />
-                <p className="text-xs font-medium text-gray-700">Nhân viên</p>
-                <p className="text-[10px] text-gray-400">Portal NV</p>
-              </div>
-              <div className="bg-white rounded-xl border border-gray-100 p-3 text-center">
-                <User className="w-5 h-5 text-green-500 mx-auto mb-1" />
-                <p className="text-xs font-medium text-gray-700">Khách hàng</p>
-                <p className="text-[10px] text-gray-400">Cửa hàng</p>
-              </div>
-            </div>
-          </div>
 
           {/* Register hint for customers */}
           <p className="text-center text-sm text-gray-500 mt-5">
