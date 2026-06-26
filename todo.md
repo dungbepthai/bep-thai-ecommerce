@@ -98,3 +98,8 @@
 - [x] Cập nhật sheets.ts: sync đơn hàng, khách hàng, sản phẩm, tồn kho đầy đủ cột
 - [x] Lưu sheetId vào DB config và bật đồng bộ tự động hàng ngày
 - [x] Admin UI: nút "Backup ngay" + hiển thị trạng thái lần sync cuối
+
+## Backup tự động 3 lần/ngày (bổ sung)
+- [ ] Thêm Express handler /api/scheduled/backup-sheets trong server/_core/index.ts
+- [ ] Tạo 3 Heartbeat jobs: 12:00, 18:00, 23:00 (giờ VN = UTC+7: 05:00, 11:00, 16:00 UTC)
+- [ ] Lưu task_uid vào DB config để quản lý sau

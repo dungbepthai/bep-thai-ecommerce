@@ -42,6 +42,31 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
 
+  // ─── Scheduled: Backup tự động lên Bepthaimall Drive ─────────────────────────
+  app.post("/api/scheduled/backup-sheets", async (req, res) => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      if (!user.isCron) return res.status(403).json({ error: "cron-only" });
+      const { syncToSheets, BEPTHAIMALL_SHEET_ID } = await import('../sheets');
+      console.log(`[Auto Backup] Triggered at ${new Date().toISOString()}`);
+      const [orders, customers, products] = await Promise.all([
+        db.getOrders({ limit: 10000 }).then(r => r?.items ?? []),
+        db.getCustomers({ limit: 10000 }).then(r => r?.items ?? []),
+        db.getProducts({ limit: 10000 }).then(r => r?.items ?? []),
+      ]);
+      const results = await syncToSheets(
+        { sheetId: BEPTHAIMALL_SHEET_ID, syncOrders: true, syncCustomers: true, syncProducts: true },
+        { orders, customers, products }
+      );
+      await db.updateSheetsSyncConfig({ lastSyncAt: new Date() } as any);
+      console.log(`[Auto Backup] Done:`, results);
+      return res.json({ ok: true, results, timestamp: new Date().toISOString() });
+    } catch (err: any) {
+      console.error("[Auto Backup] Error:", err);
+      return res.status(500).json({ error: err.message, stack: err.stack, timestamp: new Date().toISOString() });
+    }
+  });
+
   // ─── Scheduled: Google Sheets Sync ─────────────────────────────────────────
   app.post("/api/scheduled/sheets-sync", async (req, res) => {
     try {
