@@ -143,6 +143,65 @@ export default function ProductDetail() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // SEO: cập nhật meta tags động khi sản phẩm load xong
+  useEffect(() => {
+    if (!data?.product) return;
+    const p = data.product;
+    const title = `${p.name} | Bếp Thái`;
+    const desc = p.shortDescription || `Mua ${p.name} chính hãng tại Bếp Thái Thái Nguyên. Bảo hành chính hãng, giao hàng toàn quốc.`;
+    const url = `https://bepthaimall.com/san-pham/${p.slug}`;
+    const imgUrl = data.images?.[0]?.url || "";
+    document.title = title;
+    // meta description
+    let metaDesc = document.querySelector<HTMLMetaElement>("meta[name='description']");
+    if (!metaDesc) { metaDesc = document.createElement("meta"); metaDesc.name = "description"; document.head.appendChild(metaDesc); }
+    metaDesc.content = desc;
+    // canonical
+    let canonical = document.querySelector<HTMLLinkElement>("link[rel='canonical']");
+    if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+    canonical.href = url;
+    // OG tags
+    const setMeta = (prop: string, val: string, attr = "property") => {
+      let el = document.querySelector<HTMLMetaElement>(`meta[${attr}='${prop}']`);
+      if (!el) { el = document.createElement("meta"); el.setAttribute(attr, prop); document.head.appendChild(el); }
+      el.content = val;
+    };
+    setMeta("og:title", title);
+    setMeta("og:description", desc);
+    setMeta("og:url", url);
+    setMeta("og:type", "product");
+    if (imgUrl) setMeta("og:image", imgUrl);
+    setMeta("twitter:title", title, "name");
+    setMeta("twitter:description", desc, "name");
+    if (imgUrl) setMeta("twitter:image", imgUrl, "name");
+    // JSON-LD Product
+    let ldScript = document.getElementById("ld-product");
+    if (!ldScript) { ldScript = document.createElement("script"); ldScript.id = "ld-product"; ldScript.setAttribute("type", "application/ld+json"); document.head.appendChild(ldScript); }
+    ldScript.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      "name": p.name,
+      "description": desc,
+      "url": url,
+      ...(imgUrl ? { "image": imgUrl } : {}),
+      "offers": {
+        "@type": "Offer",
+        "priceCurrency": "VND",
+        "price": String(p.price),
+        "availability": "https://schema.org/InStock",
+        "seller": { "@type": "Organization", "name": "Bếp Thái" }
+      },
+      ...(data.reviews?.length ? {
+        "aggregateRating": {
+          "@type": "AggregateRating",
+          "ratingValue": String(p.rating ?? 5),
+          "reviewCount": String(p.reviewCount ?? data.reviews.length)
+        }
+      } : {})
+    });
+    return () => { document.title = "Bếp Thái - Thiết Bị Bếp Cao Cấp Thái Nguyên"; };
+  }, [data]);
+
   const scrollTo = (ref: React.RefObject<HTMLDivElement | null>, key: typeof activeTab) => {
     setActiveTab(key);
     if (ref.current) {

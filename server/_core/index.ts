@@ -155,6 +155,39 @@ async function startServer() {
     }
   });
 
+  // ─── SEO: Sitemap.xml động ──────────────────────────────────────────────────
+  app.get("/sitemap.xml", async (_req, res) => {
+    try {
+      const BASE = "https://bepthaimall.com";
+      const products = await db.getProducts({ isActive: true, limit: 1000 });
+      const staticUrls: { loc: string; priority: string; changefreq: string; lastmod?: string }[] = [
+        { loc: BASE, priority: "1.0", changefreq: "daily" },
+        { loc: `${BASE}/tim-kiem`, priority: "0.6", changefreq: "weekly" },
+        { loc: `${BASE}/gio-hang`, priority: "0.4", changefreq: "monthly" },
+      ];
+      const productUrls = products.items.map((p) => ({
+        loc: `${BASE}/san-pham/${p.slug}`,
+        priority: "0.9",
+        changefreq: "weekly",
+        lastmod: new Date(p.updatedAt ?? p.createdAt ?? Date.now()).toISOString().split("T")[0],
+      }));
+      const allUrls = [...staticUrls, ...productUrls];
+      const xml = [
+        `<?xml version="1.0" encoding="UTF-8"?>`,
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+        ...allUrls.map((u) =>
+          `  <url>\n    <loc>${u.loc}</loc>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ""}\n  </url>`
+        ),
+        `</urlset>`,
+      ].join("\n");
+      res.set("Content-Type", "application/xml");
+      res.send(xml);
+    } catch (err) {
+      console.error("[Sitemap] error:", err);
+      res.status(500).send("Error generating sitemap");
+    }
+  });
+
   // tRPC API
   app.use(
     "/api/trpc",
