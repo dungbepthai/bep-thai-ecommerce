@@ -537,7 +537,7 @@ export default function ProductDetail() {
                     <div className="bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-md transition-shadow">
                       <div className="relative aspect-square bg-gray-100 overflow-hidden">
                         <img
-                          src={`https://images.unsplash.com/photo-1556911220-bff31c812dba?w=300&q=80&sig=${p.id}`}
+                          src={(p as any).primaryImageUrl || `https://images.unsplash.com/photo-1556911220-bff31c812dba?w=300&q=80&sig=${p.id}`}
                           alt={p.name}
                           className="w-full h-full object-cover"
                         />
