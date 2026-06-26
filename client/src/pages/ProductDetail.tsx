@@ -305,9 +305,9 @@ export default function ProductDetail() {
             <div className="flex items-start gap-3 px-3 py-2.5">
               <Truck className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
               <div className="flex-1">
-                <div className="text-xs font-medium text-gray-800">Nhận vào 25–26 tháng 6</div>
-                <div className="text-xs text-gray-400">Phí vận chuyển: <span className="line-through">200.000đ</span> <span className="text-blue-600 font-medium">6.000đ</span></div>
-                <div className="text-xs text-blue-600">Giảm 194K phí vận chuyển cho đơn trên 1Tr đ</div>
+                <div className="text-xs font-medium text-gray-800">Nhận hàng sau khi đặt từ 2-5 ngày</div>
+                <div className="text-xs text-gray-400">Phí vận chuyển: <span className="line-through">200.000đ</span> <span className="text-blue-600 font-medium">0đ</span></div>
+                <div className="text-xs text-blue-600">Giảm 200K phí vận chuyển cho đơn trên 1Tr đ</div>
               </div>
             </div>
             <div className="flex items-start gap-3 px-3 py-2.5">
@@ -345,18 +345,7 @@ export default function ProductDetail() {
             </div>
           </div>
 
-          {/* Options */}
-          {attrs && Object.keys(attrs).length > 0 && (
-            <div className="mt-3 border border-gray-100 rounded-xl px-3 py-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Package className="w-4 h-4 text-gray-400" />
-                  <span className="text-xs text-gray-600">Có {Object.keys(attrs).length} lựa chọn</span>
-                </div>
-                <ChevronDown className="w-4 h-4 text-gray-400" />
-              </div>
-            </div>
-          )}
+          {/* Options - hidden */}
 
           {/* Affiliate commission - chỉ hiển thị khi đăng nhập nhân viên */}
           <AffiliateBox staffId={staffInfo?.id} productId={product.id} commission={staffInfo?.commission} />
