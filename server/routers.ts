@@ -750,6 +750,34 @@ export const appRouter = router({
         isActive: z.boolean().optional(),
       }))
       .mutation(({ input }) => db.updateSheetsSyncConfig(input)),
+
+    // Backup thủ công toàn bộ dữ liệu lên Google Sheets Bepthaimall
+    manualBackup: adminProcedure.mutation(async () => {
+      const { syncToSheets, BEPTHAIMALL_SHEET_ID, BEPTHAIMALL_SHEET_URL } = await import('./sheets');
+      const [ordersResult, customersResult, productsResult] = await Promise.all([
+        db.getOrders({ limit: 10000 }).then(r => r?.items ?? []),
+        db.getCustomers({ limit: 10000 }).then(r => r?.items ?? []),
+        db.getProducts({ limit: 10000 }).then(r => r?.items ?? []),
+      ]);
+      const results = await syncToSheets(
+        { sheetId: BEPTHAIMALL_SHEET_ID, syncOrders: true, syncCustomers: true, syncProducts: true },
+        { orders: ordersResult, customers: customersResult, products: productsResult }
+      );
+      // Cập nhật sheetId vào config nếu chưa có
+      await db.updateSheetsSyncConfig({ sheetId: BEPTHAIMALL_SHEET_ID, isActive: true, syncOrders: true, syncCustomers: true, syncProducts: true });
+      return { ok: true, results, sheetUrl: BEPTHAIMALL_SHEET_URL, syncedAt: new Date().toISOString() };
+    }),
+
+    getBackupInfo: adminProcedure.query(async () => {
+      const { BEPTHAIMALL_SHEET_URL, BEPTHAIMALL_SHEET_ID } = await import('./sheets');
+      const config = await db.getSheetsSyncConfig();
+      return {
+        sheetUrl: BEPTHAIMALL_SHEET_URL,
+        sheetId: BEPTHAIMALL_SHEET_ID,
+        isActive: config?.isActive ?? false,
+        lastSyncAt: config?.lastSyncAt ?? null,
+      };
+    }),
   }),
 });
 

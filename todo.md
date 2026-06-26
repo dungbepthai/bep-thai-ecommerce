@@ -91,3 +91,10 @@
 - [x] API: products.uploadImage — nhận base64/multipart, lưu S3, trả về URL
 - [x] Admin: UI upload ảnh thực (chọn file, preview, xóa, sắp xếp thứ tự)
 - [x] Admin: lưu danh sách URL ảnh vào product_images khi save sản phẩm
+
+## Google Drive Backup (bổ sung)
+- [x] Tạo thư mục Bepthaimall trên Google Drive
+- [x] Tạo Google Spreadsheet "Bepthaimall - Dữ liệu website" trong thư mục đó
+- [x] Cập nhật sheets.ts: sync đơn hàng, khách hàng, sản phẩm, tồn kho đầy đủ cột
+- [x] Lưu sheetId vào DB config và bật đồng bộ tự động hàng ngày
+- [x] Admin UI: nút "Backup ngay" + hiển thị trạng thái lần sync cuối
