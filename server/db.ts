@@ -797,13 +797,39 @@ export async function getAffiliateStats(staffId: number) {
 export async function getAllAffiliateStats() {
   const db = await getDb();
   if (!db) return [];
+
+  // Lấy tất cả click
   const clicks = await db.select().from(affiliateClicks);
-  const staffMap: Record<number, { totalClicks: number }> = {};
+  // Lấy tất cả nhân viên
+  const staffList = await db.select({ id: staff.id, name: staff.name, affiliateCode: staff.affiliateCode }).from(staff);
+  // Lấy doanh số theo staffId từ orders
+  const staffOrders = await db.select({ staffId: orders.staffId, revenue: sql<number>`sum(total)`, orderCount: sql<number>`count(*)` }).from(orders).where(sql`staffId IS NOT NULL`).groupBy(orders.staffId);
+
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const staffMap: Record<number, { totalClicks: number; weekClicks: number; sourceBreakdown: Record<string, number> }> = {};
   for (const c of clicks) {
-    if (!staffMap[c.staffId]) staffMap[c.staffId] = { totalClicks: 0 };
+    if (!staffMap[c.staffId]) staffMap[c.staffId] = { totalClicks: 0, weekClicks: 0, sourceBreakdown: {} };
     staffMap[c.staffId].totalClicks++;
+    if (c.createdAt && new Date(c.createdAt).getTime() >= weekAgo) staffMap[c.staffId].weekClicks++;
+    const src = c.source ?? 'direct';
+    staffMap[c.staffId].sourceBreakdown[src] = (staffMap[c.staffId].sourceBreakdown[src] ?? 0) + 1;
   }
-  return Object.entries(staffMap).map(([staffId, stats]) => ({ staffId: Number(staffId), ...stats }));
+
+  const staffOrderMap: Record<number, { revenue: number; orderCount: number }> = {};
+  for (const o of staffOrders) {
+    if (o.staffId) staffOrderMap[o.staffId] = { revenue: Number(o.revenue ?? 0), orderCount: Number(o.orderCount ?? 0) };
+  }
+
+  return staffList.map(s => ({
+    staffId: s.id,
+    staffName: s.name,
+    affiliateCode: s.affiliateCode,
+    totalClicks: staffMap[s.id]?.totalClicks ?? 0,
+    weekClicks: staffMap[s.id]?.weekClicks ?? 0,
+    revenue: staffOrderMap[s.id]?.revenue ?? 0,
+    orderCount: staffOrderMap[s.id]?.orderCount ?? 0,
+    topSource: Object.entries(staffMap[s.id]?.sourceBreakdown ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'direct',
+  })).sort((a, b) => b.totalClicks - a.totalClicks);
 }
 
 // ─── System Config ────────────────────────────────────────────────────────────

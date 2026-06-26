@@ -523,12 +523,7 @@ export const appRouter = router({
 
     // Admin: thống kê tất cả nhân viên
     allStats: adminProcedure.query(async () => {
-      const allStats = await db.getAllAffiliateStats();
-      const staffList = await db.getAllStaff();
-      return allStats.map(s => {
-        const staffMember = staffList.find(st => st.id === s.staffId);
-        return { ...s, staffName: staffMember?.name ?? 'Unknown', affiliateCode: staffMember?.affiliateCode ?? '' };
-      });
+      return db.getAllAffiliateStats();
     }),
   }),
 
