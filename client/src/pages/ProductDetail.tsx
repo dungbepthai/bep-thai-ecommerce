@@ -288,10 +288,19 @@ export default function ProductDetail() {
   const avgRating = Number(product.rating ?? 0);
 
   // Tìm sale đang áp dụng cho sản phẩm này
-  const activeSale = activeSales?.find((s) => {
+  // Ưu tiên: (1) sale có productIds cụ thể chứa sản phẩm này, (2) sale áp dụng tất cả
+  // Trong cùng nhóm: mega_sale > flash_sale
+  const salesForProduct = activeSales?.filter((s) => {
     const ids = (s.productIds as number[]) ?? [];
-    return ids.length === 0 || ids.includes(product.id);
-  });
+    return ids.length > 0 && ids.includes(product.id);
+  }) ?? [];
+  const salesForAll = activeSales?.filter((s) => {
+    const ids = (s.productIds as number[]) ?? [];
+    return ids.length === 0;
+  }) ?? [];
+  const pickBest = (list: typeof salesForProduct) =>
+    list.find((s) => s.type === "mega_sale") ?? list[0] ?? null;
+  const activeSale = pickBest(salesForProduct) ?? pickBest(salesForAll);
   const saleLabel = activeSale?.type === "mega_sale" ? "Mega Sale" : activeSale ? "Flash Sale" : null;
   const saleColor = activeSale?.type === "mega_sale"
     ? "from-purple-600 to-pink-600"
