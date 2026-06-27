@@ -806,6 +806,16 @@ export const appRouter = router({
         isVerified: input.isVerified,
         isApproved: true,
       })),
+    adminUpdate: adminProcedure
+      .input(z.object({
+        id: z.number(),
+        customerName: z.string().min(1),
+        rating: z.number().min(1).max(5),
+        comment: z.string().optional(),
+        images: z.array(z.string()).default([]),
+        isVerified: z.boolean().default(true),
+      }))
+      .mutation(({ input }) => db.adminUpdateReview(input)),
     adminDelete: adminProcedure
       .input(z.object({ id: z.number() }))
       .mutation(({ input }) => db.adminDeleteReview(input.id)),

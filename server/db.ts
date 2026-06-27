@@ -467,6 +467,34 @@ export async function createReview(data: {
   return result;
 }
 
+export async function adminUpdateReview(data: {
+  id: number;
+  customerName: string;
+  rating: number;
+  comment?: string;
+  images?: string[];
+  isVerified?: boolean;
+}) {
+  const db = await getDb();
+  if (!db) return null;
+  await db.update(productReviews).set({
+    customerName: data.customerName,
+    rating: data.rating,
+    comment: data.comment ?? null,
+    images: data.images ?? [],
+    isVerified: data.isVerified ?? true,
+  }).where(eq(productReviews.id, data.id));
+  // Cập nhật rating trung bình sản phẩm
+  const [review] = await db.select({ productId: productReviews.productId }).from(productReviews).where(eq(productReviews.id, data.id));
+  if (review) {
+    const allReviews = await db.select().from(productReviews)
+      .where(and(eq(productReviews.productId, review.productId), eq(productReviews.isApproved, true)));
+    const count = allReviews.length;
+    const avg = count > 0 ? allReviews.reduce((s, r) => s + r.rating, 0) / count : 0;
+    await db.update(products).set({ reviewCount: count, rating: avg.toFixed(1) as any }).where(eq(products.id, review.productId));
+  }
+  return { success: true };
+}
 export async function adminDeleteReview(id: number) {
   const db = await getDb();
   if (!db) return;
