@@ -116,6 +116,7 @@ export default function ProductDetail() {
   const [, navigate] = useLocation();
   const [qty, setQty] = useState(1);
   const [showFullDesc, setShowFullDesc] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "reviews" | "description" | "related">("overview");
   const [selectedImg, setSelectedImg] = useState(0);
   const sessionId = useMemo(() => getSessionId(), []);
@@ -508,8 +509,7 @@ export default function ProductDetail() {
         {/* ── SECTION: Đánh giá ── */}
         <div ref={reviewsRef} className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-bold text-gray-800">Đánh giá của khách hàng ({product.reviewCount})</h2>
-            <button className="text-xs text-[#ff2d55] font-medium">Xem thêm &gt;</button>
+            <h2 className="text-sm font-bold text-gray-800">Đánh giá của khách hàng ({reviews.length})</h2>
           </div>
 
           {/* Rating summary */}
@@ -552,7 +552,7 @@ export default function ProductDetail() {
 
           {/* Review list */}
           <div className="space-y-4">
-            {reviews.map((review) => (
+            {(showAllReviews ? reviews : reviews.slice(0, 3)).map((review) => (
               <div key={review.id} className="border-b border-gray-50 pb-4 last:border-0">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#ff2d55] to-orange-400 flex items-center justify-center text-white font-bold text-sm">
@@ -582,6 +582,16 @@ export default function ProductDetail() {
               </div>
             )}
           </div>
+          {reviews.length > 3 && (
+            <button
+              onClick={() => setShowAllReviews(!showAllReviews)}
+              className="flex items-center gap-1 text-[#ff2d55] text-sm mt-3 font-medium mx-auto w-full justify-center py-2 border border-[#ff2d55]/30 rounded-lg hover:bg-[#ff2d55]/5 transition-colors"
+            >
+              {showAllReviews
+                ? <><ChevronUp className="w-4 h-4" />Thu gọn</>  
+                : <><ChevronDown className="w-4 h-4" />Xem thêm {reviews.length - 3} đánh giá</>}
+            </button>
+          )}
         </div>
 
         {/* ── SECTION: Mô tả ── */}
