@@ -154,6 +154,8 @@ export default function ProductDetail() {
   );
   const { data: activeSales } = trpc.flashSales.active.useQuery();
 
+  const trackEvent = trpc.tracking.event.useMutation();
+
   const cartUpsert = trpc.cart.upsert.useMutation({
     onSuccess: () => toast.success("Đã thêm vào giỏ hàng!"),
     onError: () => toast.error("Có lỗi xảy ra"),
@@ -168,6 +170,22 @@ export default function ProductDetail() {
     },
     onError: () => toast.error("Số điện thoại không hợp lệ"),
   });
+
+  // TikTok: ViewContent khi sản phẩm load xong
+  useEffect(() => {
+    if (!data?.product) return;
+    const p = data.product;
+    trackEvent.mutate({
+      event: "ViewContent",
+      contentId: String(p.id),
+      contentName: p.name,
+      contentCategory: String(p.categoryId ?? ""),
+      price: Number(p.price),
+      currency: "VND",
+      pageUrl: window.location.href,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.product?.id]);
 
   // Phone popup timer: show after 5-6s if no customer info
   useEffect(() => {
@@ -319,6 +337,17 @@ export default function ProductDetail() {
 
   const handleAddToCart = () => {
     if (!hasPhone) { setPendingAction("cart"); setShowPhonePopup(true); return; }
+    // TikTok: AddToCart
+    trackEvent.mutate({
+      event: "AddToCart",
+      contentId: String(product.id),
+      contentName: product.name,
+      price: Number(product.price),
+      currency: "VND",
+      quantity: qty,
+      value: Number(product.price) * qty,
+      pageUrl: window.location.href,
+    });
     cartUpsert.mutate({ sessionId, productId: product.id, quantity: qty });
   };
 

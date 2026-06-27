@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "./db";
 import { notifyOwner } from "./_core/notification";
+import { trackTikTokEvent } from "./tiktok-events";
 import bcrypt from "bcryptjs";
 
 // Admin guard
@@ -357,6 +358,16 @@ export const appRouter = router({
         await notifyOwner({
           title: `🛒 Đơn hàng mới: ${order?.orderCode}`,
           content: `Khách hàng: ${orderData.customerName} (${orderData.customerPhone})\nTổng tiền: ${orderData.total.toLocaleString("vi-VN")}đ\nPhương thức: ${orderData.paymentMethod.toUpperCase()}`,
+        }).catch(() => {});
+        // TikTok Events API: PlaceAnOrder
+        trackTikTokEvent(db, {
+          event: "PlaceAnOrder",
+          eventId: `order_${order?.id ?? Date.now()}`,
+          userPhone: orderData.customerPhone,
+          value: orderData.total,
+          currency: "VND",
+          contentId: items?.[0]?.productId?.toString(),
+          pageUrl: orderData.source ?? "",
         }).catch(() => {});
         return order;
       }),
@@ -806,6 +817,28 @@ export const appRouter = router({
         const key = `reviews/${Date.now()}-${input.filename}`;
         const { url } = await storagePut(key, buf, "image/jpeg");
         return { url };
+      }),
+  }),
+
+  // ─── Tracking ──────────────────────────────────────────────────────────────
+  tracking: router({
+    event: publicProcedure
+      .input(z.object({
+        event: z.enum(["PageView", "ViewContent", "AddToCart", "InitiateCheckout"]),
+        contentId: z.string().optional(),
+        contentName: z.string().optional(),
+        contentCategory: z.string().optional(),
+        price: z.number().optional(),
+        currency: z.string().optional(),
+        quantity: z.number().optional(),
+        value: z.number().optional(),
+        pageUrl: z.string().optional(),
+        userPhone: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const req = ctx.req as any;
+        await trackTikTokEvent(db, input, req);
+        return { ok: true };
       }),
   }),
 
