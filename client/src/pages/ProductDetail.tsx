@@ -15,6 +15,30 @@ import Footer from "@/components/Footer";
 import VideoSection from "@/components/VideoSection";
 import { Copy, Link2 } from "lucide-react";
 
+// ─── Sale Banner với countdown ─────────────────────────────────────────────────
+function useSaleCountdown(endDate: Date | string) {
+  const getLeft = () => {
+    const diff = Math.max(0, new Date(endDate).getTime() - Date.now());
+    return { h: Math.floor(diff / 3600000), m: Math.floor((diff % 3600000) / 60000), s: Math.floor((diff % 60000) / 1000) };
+  };
+  const [t, setT] = useState(getLeft);
+  useEffect(() => { const id = setInterval(() => setT(getLeft()), 1000); return () => clearInterval(id); }, [endDate]);
+  return t;
+}
+function SaleBanner({ sale, label, color }: { sale: { endDate: Date | string; discountPercent: number }; label: string; color: string }) {
+  const { h, m, s } = useSaleCountdown(sale.endDate);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <div className={`flex items-center justify-between bg-gradient-to-r ${color} rounded-lg px-3 py-2 mb-3`}>
+      <div className="flex items-center gap-1.5 text-white">
+        <Zap className="w-4 h-4" />
+        <span className="text-sm font-bold">{label}</span>
+      </div>
+      <span className="text-white text-xs opacity-90">Kết thúc sau {pad(h)}:{pad(m)}:{pad(s)}</span>
+    </div>
+  );
+}
+
 // ─── Affiliate Box: chỉ hiển thị khi nhân viên đăng nhập ─────────────────────────
 function AffiliateBox({ staffId, productId, commission }: { staffId?: number; productId: number; commission?: string | null }) {
   const [affiliateUrl, setAffiliateUrl] = useState<string | null>(null);
@@ -119,6 +143,7 @@ export default function ProductDetail() {
     { productId: product_id! },
     { enabled: !!product_id }
   );
+  const { data: activeSales } = trpc.flashSales.active.useQuery();
 
   const cartUpsert = trpc.cart.upsert.useMutation({
     onSuccess: () => toast.success("Đã thêm vào giỏ hàng!"),
@@ -262,6 +287,16 @@ export default function ProductDetail() {
 
   const avgRating = Number(product.rating ?? 0);
 
+  // Tìm sale đang áp dụng cho sản phẩm này
+  const activeSale = activeSales?.find((s) => {
+    const ids = (s.productIds as number[]) ?? [];
+    return ids.length === 0 || ids.includes(product.id);
+  });
+  const saleLabel = activeSale?.type === "mega_sale" ? "Mega Sale" : activeSale ? "Flash Sale" : null;
+  const saleColor = activeSale?.type === "mega_sale"
+    ? "from-purple-600 to-pink-600"
+    : "from-orange-500 to-red-500";
+
   return (
     <>
     <div className="min-h-screen bg-[#f5f5f5]">
@@ -297,9 +332,9 @@ export default function ProductDetail() {
                 -{discount}%
               </div>
             )}
-            {discount >= 20 && (
-              <div className="absolute top-3 right-3 bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs font-bold px-2 py-1 rounded flex items-center gap-1">
-                <Zap className="w-3 h-3" /> Flash Sale
+            {saleLabel && (
+              <div className={`absolute top-3 right-3 bg-gradient-to-r ${saleColor} text-white text-xs font-bold px-2 py-1 rounded flex items-center gap-1`}>
+                <Zap className="w-3 h-3" /> {saleLabel}
               </div>
             )}
             <div className="absolute bottom-3 right-3 bg-black/50 text-white text-xs px-2 py-0.5 rounded-full">
@@ -324,15 +359,9 @@ export default function ProductDetail() {
 
         {/* ── Price & Name ── */}
         <div className="bg-white mt-2 px-4 py-4 max-w-lg mx-auto">
-          {/* Flash sale row */}
-          {discount >= 20 && (
-            <div className="flex items-center justify-between bg-gradient-to-r from-orange-500 to-red-500 rounded-lg px-3 py-2 mb-3">
-              <div className="flex items-center gap-1.5 text-white">
-                <Zap className="w-4 h-4" />
-                <span className="text-sm font-bold">Flash Sale</span>
-              </div>
-              <span className="text-white text-xs opacity-90">Kết thúc sau 03:47:24</span>
-            </div>
+          {/* Sale banner row */}
+          {saleLabel && activeSale && (
+            <SaleBanner sale={activeSale} label={saleLabel} color={saleColor} />
           )}
 
           {/* Price */}
