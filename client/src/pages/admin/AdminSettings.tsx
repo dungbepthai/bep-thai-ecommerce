@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Settings, Code, Share2, Bell, RefreshCw, CheckCircle, AlertCircle } from "lucide-react";
+import { Settings, Code, Share2, Bell, RefreshCw, CheckCircle, AlertCircle, Save } from "lucide-react";
 
 export default function AdminSettings() {
   const [activeTab, setActiveTab] = useState<"pixel" | "sheets" | "notifications">("pixel");
@@ -12,6 +12,28 @@ export default function AdminSettings() {
     googleAds: "",
     googleAnalytics: "",
   });
+
+  // Load pixel settings từ DB
+  const { data: pixelData, refetch: refetchPixels } = trpc.settings.getPixels.useQuery(undefined, { retry: false });
+  const updatePixelMut = trpc.settings.updatePixel.useMutation({
+    onSuccess: () => { toast.success("Đã lưu Pixel Tracking thành công!"); refetchPixels(); },
+    onError: (e) => toast.error("Lỗi lưu pixel: " + e.message),
+  });
+
+  // Điền dữ liệu từ DB vào form khi load
+  useEffect(() => {
+    if (!pixelData) return;
+    const tiktok = pixelData.find((p: any) => p.platform === "tiktok");
+    const facebook = pixelData.find((p: any) => p.platform === "facebook");
+    const googleAds = pixelData.find((p: any) => p.platform === "google_ads");
+    setPixelForm({
+      tiktokPixel: tiktok?.pixelId ?? "",
+      facebookPixel: facebook?.pixelId ?? "",
+      googleAds: googleAds?.pixelId ?? "",
+      googleAnalytics: "",
+    });
+  }, [pixelData]);
+
   const { data: sheetsConfig, refetch: refetchSheets, error: sheetsSyncError } = trpc.settings.getSheetsSync.useQuery(undefined, { retry: false });
   const { data: backupInfo, refetch: refetchBackupInfo, error: backupInfoError } = trpc.settings.getBackupInfo.useQuery(undefined, { retry: false });
   const [sheetsForm, setSheetsForm] = useState({
@@ -26,7 +48,7 @@ export default function AdminSettings() {
 
   const manualBackupMutation = trpc.settings.manualBackup.useMutation({
     onSuccess: (data) => {
-      toast.success(`Backup thành công! ${Object.entries(data.results).map(([k,v]) => `${v}`).join(', ')}`);
+      toast.success(`Backup thành công!`);
       refetchSheets();
       refetchBackupInfo();
       setBackingUp(false);
@@ -54,33 +76,28 @@ export default function AdminSettings() {
     onError: (e) => toast.error(e.message),
   });
 
-  const handleSavePixel = (e: React.FormEvent) => {
+  const handleSavePixel = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Đã lưu cài đặt Pixel Tracking");
+    const saves = [];
+    if (pixelForm.tiktokPixel !== undefined) {
+      saves.push(updatePixelMut.mutateAsync({ platform: "tiktok", pixelId: pixelForm.tiktokPixel.trim(), isActive: !!pixelForm.tiktokPixel.trim() }));
+    }
+    if (pixelForm.facebookPixel !== undefined) {
+      saves.push(updatePixelMut.mutateAsync({ platform: "facebook", pixelId: pixelForm.facebookPixel.trim(), isActive: !!pixelForm.facebookPixel.trim() }));
+    }
+    if (pixelForm.googleAds !== undefined) {
+      saves.push(updatePixelMut.mutateAsync({ platform: "google_ads", pixelId: pixelForm.googleAds.trim(), isActive: !!pixelForm.googleAds.trim() }));
+    }
+    try {
+      await Promise.all(saves);
+      toast.success("Đã lưu Pixel Tracking! Pixel sẽ hoạt động ngay trên website.");
+    } catch {}
   };
 
   const handleSaveSheets = (e: React.FormEvent) => {
     e.preventDefault();
     if (!sheetsForm.sheetId.trim()) { toast.error("Vui lòng nhập Spreadsheet ID"); return; }
     updateSheetsMutation.mutate(sheetsForm);
-  };
-
-  const handleSyncNow = async () => {
-    setSyncingNow(true);
-    try {
-      const res = await fetch("/api/scheduled/sheets-sync", { method: "POST" });
-      const data = await res.json();
-      if (data.ok) {
-        toast.success(`Đồng bộ thành công: ${JSON.stringify(data.results ?? data.message ?? "OK")}`);
-        refetchSheets();
-      } else {
-        toast.error(data.error ?? "Lỗi khi đồng bộ");
-      }
-    } catch (e: any) {
-      toast.error(e.message ?? "Lỗi kết nối");
-    } finally {
-      setSyncingNow(false);
-    }
   };
 
   const inputClass = "w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-primary transition-colors font-mono";
@@ -107,44 +124,70 @@ export default function AdminSettings() {
 
       {activeTab === "pixel" && (
         <div className="bg-white rounded-xl shadow-sm p-4">
-          <div className="flex items-center gap-2 mb-4">
+          <div className="flex items-center gap-2 mb-1">
             <Code className="w-4 h-4 text-primary" />
             <h2 className="font-semibold text-gray-800">Cài đặt Pixel Tracking</h2>
           </div>
+          <p className="text-xs text-gray-400 mb-4">Nhập Pixel ID và nhấn Lưu — script sẽ tự động chạy trên toàn bộ website.</p>
           <form onSubmit={handleSavePixel} className="space-y-4">
             <div>
-              <label className="text-xs font-medium text-gray-600 mb-1.5 block">TikTok Pixel ID</label>
-              <input className={inputClass} placeholder="Nhập TikTok Pixel ID..." value={pixelForm.tiktokPixel} onChange={(e) => setPixelForm({ ...pixelForm, tiktokPixel: e.target.value })} />
+              <label className="text-xs font-medium text-gray-600 mb-1.5 block">
+                TikTok Pixel ID
+                {pixelData?.find((p: any) => p.platform === "tiktok")?.isActive && (
+                  <span className="ml-2 text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">✓ Đang hoạt động</span>
+                )}
+              </label>
+              <input
+                className={inputClass}
+                placeholder="Ví dụ: D8VOQBRC77U550SVNQUG"
+                value={pixelForm.tiktokPixel}
+                onChange={(e) => setPixelForm({ ...pixelForm, tiktokPixel: e.target.value })}
+              />
               <p className="text-xs text-gray-400 mt-1">Lấy từ TikTok Ads Manager → Events → Web Events</p>
             </div>
             <div>
-              <label className="text-xs font-medium text-gray-600 mb-1.5 block">Facebook Pixel ID</label>
-              <input className={inputClass} placeholder="Nhập Facebook Pixel ID..." value={pixelForm.facebookPixel} onChange={(e) => setPixelForm({ ...pixelForm, facebookPixel: e.target.value })} />
+              <label className="text-xs font-medium text-gray-600 mb-1.5 block">
+                Facebook Pixel ID
+                {pixelData?.find((p: any) => p.platform === "facebook")?.isActive && (
+                  <span className="ml-2 text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">✓ Đang hoạt động</span>
+                )}
+              </label>
+              <input
+                className={inputClass}
+                placeholder="Nhập Facebook Pixel ID..."
+                value={pixelForm.facebookPixel}
+                onChange={(e) => setPixelForm({ ...pixelForm, facebookPixel: e.target.value })}
+              />
               <p className="text-xs text-gray-400 mt-1">Lấy từ Meta Events Manager</p>
             </div>
             <div>
               <label className="text-xs font-medium text-gray-600 mb-1.5 block">Google Ads Conversion ID</label>
-              <input className={inputClass} placeholder="AW-XXXXXXXXXX" value={pixelForm.googleAds} onChange={(e) => setPixelForm({ ...pixelForm, googleAds: e.target.value })} />
+              <input
+                className={inputClass}
+                placeholder="AW-XXXXXXXXXX"
+                value={pixelForm.googleAds}
+                onChange={(e) => setPixelForm({ ...pixelForm, googleAds: e.target.value })}
+              />
             </div>
-            <div>
-              <label className="text-xs font-medium text-gray-600 mb-1.5 block">Google Analytics 4 Measurement ID</label>
-              <input className={inputClass} placeholder="G-XXXXXXXXXX" value={pixelForm.googleAnalytics} onChange={(e) => setPixelForm({ ...pixelForm, googleAnalytics: e.target.value })} />
-            </div>
-            <Button type="submit" className="w-full bg-primary text-white">Lưu cài đặt Pixel</Button>
+            <Button
+              type="submit"
+              className="w-full bg-primary text-white flex items-center justify-center gap-2"
+              disabled={updatePixelMut.isPending}
+            >
+              <Save className="w-4 h-4" />
+              {updatePixelMut.isPending ? "Đang lưu..." : "Lưu cài đặt Pixel"}
+            </Button>
           </form>
         </div>
       )}
 
       {activeTab === "sheets" && (
         <div className="space-y-3">
-          {/* Backup card chính */}
           <div className="bg-white rounded-xl shadow-sm p-4">
             <div className="flex items-center gap-2 mb-3">
               <Share2 className="w-4 h-4 text-primary" />
               <h2 className="font-semibold text-gray-800">Backup dữ liệu Google Drive</h2>
             </div>
-
-            {/* Thông tin Spreadsheet */}
             <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-3">
               <div className="flex items-start gap-2">
                 <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
@@ -158,7 +201,6 @@ export default function AdminSettings() {
                 </div>
               </div>
             </div>
-            {/* Cảnh báo khi chạy trên production */}
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-3">
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
@@ -167,8 +209,6 @@ export default function AdminSettings() {
                 </p>
               </div>
             </div>
-
-            {/* Thông tin file */}
             <div className="bg-gray-50 rounded-lg p-3 mb-3 text-xs text-gray-600 space-y-1">
               <p className="font-medium text-gray-700">File Google Sheets:</p>
               <p>📄 <strong>Bepthaimall - Dữ liệu website</strong></p>
@@ -182,8 +222,6 @@ export default function AdminSettings() {
                 Mở Google Sheets ↗
               </a>
             </div>
-
-            {/* Nút backup */}
             <Button
               className="w-full bg-primary text-white flex items-center justify-center gap-2"
               onClick={() => { setBackingUp(true); manualBackupMutation.mutate(); }}
@@ -194,8 +232,6 @@ export default function AdminSettings() {
             </Button>
             <p className="text-xs text-gray-400 text-center mt-2">Backup toàn bộ đơn hàng, khách hàng, sản phẩm và tồn kho</p>
           </div>
-
-          {/* Cài đặt nâng cao */}
           <details className="bg-white rounded-xl shadow-sm">
             <summary className="p-4 text-sm font-medium text-gray-600 cursor-pointer select-none">⚙️ Cài đặt nâng cao</summary>
             <div className="px-4 pb-4">

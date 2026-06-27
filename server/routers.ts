@@ -811,6 +811,7 @@ export const appRouter = router({
 
   // ─── Settings ───────────────────────────────────────────────────────────────
   settings: router({
+    getPublicPixels: publicProcedure.query(() => db.getPixelSettings()),
     getPixels: adminProcedure.query(() => db.getPixelSettings()),
     updatePixel: adminProcedure
       .input(z.object({

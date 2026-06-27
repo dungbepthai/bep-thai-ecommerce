@@ -375,7 +375,12 @@ export async function getPixelSettings() {
 export async function updatePixelSetting(platform: string, data: any) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
-  return db.update(pixelSettings).set(data).where(eq(pixelSettings.platform, platform as any));
+  const existing = await db.select().from(pixelSettings).where(eq(pixelSettings.platform, platform as any)).limit(1);
+  if (existing.length > 0) {
+    return db.update(pixelSettings).set({ ...data, updatedAt: new Date() }).where(eq(pixelSettings.platform, platform as any));
+  } else {
+    return db.insert(pixelSettings).values({ platform: platform as any, ...data, updatedAt: new Date() });
+  }
 }
 
 // ─── Sheets Sync ──────────────────────────────────────────────────────────────
