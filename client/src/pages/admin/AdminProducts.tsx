@@ -4,7 +4,7 @@ import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Plus, Search, Edit, Trash2, Package, CheckCircle, XCircle, Image, Video, X, Link2 } from "lucide-react";
+import { Plus, Search, Edit, Trash2, Package, CheckCircle, XCircle, Image, Video, X, Link2, Star } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -51,6 +51,7 @@ export default function AdminProducts() {
   const [editProduct, setEditProduct] = useState<any>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [mediaProduct, setMediaProduct] = useState<any>(null);
+  const [reviewProduct, setReviewProduct] = useState<any>(null);
   const utils = trpc.useUtils();
   const limit = 10;
 
@@ -146,6 +147,14 @@ export default function AdminProducts() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        {/* Review button */}
+                        <button
+                          onClick={() => setReviewProduct(product)}
+                          className="p-1.5 text-gray-400 hover:text-yellow-500 rounded-lg hover:bg-yellow-50 transition-colors"
+                          title="Quản lý đánh giá"
+                        >
+                          <Star className="w-4 h-4" />
+                        </button>
                         {/* Media button */}
                         <button
                           onClick={() => setMediaProduct(product)}
@@ -183,6 +192,21 @@ export default function AdminProducts() {
           </div>
         )}
       </div>
+
+      {/* Review Dialog */}
+      {reviewProduct && (
+        <Dialog open={!!reviewProduct} onOpenChange={() => setReviewProduct(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Star className="w-4 h-4 text-yellow-500" />
+                Đánh giá — {reviewProduct.name.substring(0, 40)}
+              </DialogTitle>
+            </DialogHeader>
+            <ReviewManager product={reviewProduct} />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Media Dialog (Ảnh & Video TikTok) */}
       {mediaProduct && (
@@ -633,5 +657,155 @@ function ProductForm({ initialData, categories, brands, onSubmit, isPending }: {
         {isPending ? "Đang lưu..." : "Lưu"}
       </Button>
     </form>
+  );
+}
+
+// ─── Review Manager ─────────────────────────────────────────────────────────────
+function ReviewManager({ product }: { product: any }) {
+  const utils = trpc.useUtils();
+  const { data: reviews, isLoading } = trpc.reviews.list.useQuery({ productId: product.id });
+  const createMut = trpc.reviews.adminCreate.useMutation({
+    onSuccess: () => { toast.success("Đã thêm đánh giá"); utils.reviews.list.invalidate(); setForm({ customerName: "", rating: 5, comment: "", images: [] }); },
+    onError: (e) => toast.error(e.message),
+  });
+  const deleteMut = trpc.reviews.adminDelete.useMutation({
+    onSuccess: () => { toast.success("Đã xóa đánh giá"); utils.reviews.list.invalidate(); },
+    onError: () => toast.error("Có lỗi xảy ra"),
+  });
+  const uploadMut = trpc.reviews.uploadImage.useMutation();
+
+  const [form, setForm] = useState({ customerName: "", rating: 5, comment: "", images: [] as string[] });
+  const [uploading, setUploading] = useState(false);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
+    if (form.images.length + files.length > 2) { toast.error("Tối đa 2 ảnh mỗi đánh giá"); return; }
+    setUploading(true);
+    const urls: string[] = [];
+    for (const file of files) {
+      try {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const result = await uploadMut.mutateAsync({ base64, filename: file.name });
+        urls.push(result.url);
+      } catch (err: any) {
+        toast.error(`Lỗi upload: ${err.message}`);
+      }
+    }
+    setForm(prev => ({ ...prev, images: [...prev.images, ...urls].slice(0, 2) }));
+    setUploading(false);
+    e.target.value = '';
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.customerName.trim()) { toast.error("Nhập tên khách hàng"); return; }
+    createMut.mutate({ productId: product.id, customerName: form.customerName, rating: form.rating, comment: form.comment || undefined, images: form.images });
+  };
+
+  return (
+    <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+      {/* Add review form */}
+      <form onSubmit={handleSubmit} className="bg-yellow-50 rounded-xl p-4 space-y-3 border border-yellow-100">
+        <p className="text-sm font-semibold text-gray-700">Thêm đánh giá mới</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs text-gray-500 mb-1 block">Tên khách hàng *</label>
+            <input
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-yellow-400"
+              value={form.customerName}
+              onChange={e => setForm({ ...form, customerName: e.target.value })}
+              placeholder="Nguyễn Văn A"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500 mb-1 block">Số sao</label>
+            <div className="flex gap-1 mt-1">
+              {[1,2,3,4,5].map(s => (
+                <button key={s} type="button" onClick={() => setForm({ ...form, rating: s })}>
+                  <Star className={`w-6 h-6 ${s <= form.rating ? "fill-yellow-400 text-yellow-400" : "text-gray-300"}`} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 mb-1 block">Nội dung đánh giá</label>
+          <textarea
+            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-yellow-400 resize-none"
+            rows={3}
+            value={form.comment}
+            onChange={e => setForm({ ...form, comment: e.target.value })}
+            placeholder="Sản phẩm rất tốt, đáng mua..."
+          />
+        </div>
+        {/* Image upload */}
+        <div>
+          <label className="text-xs text-gray-500 mb-1 block">Ảnh đính kèm (tối đa 2 ảnh)</label>
+          <div className="flex gap-2 flex-wrap">
+            {form.images.map((url, i) => (
+              <div key={i} className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-200">
+                <img src={url} alt="" className="w-full h-full object-cover" />
+                <button type="button" onClick={() => setForm(prev => ({ ...prev, images: prev.images.filter((_, j) => j !== i) }))}
+                  className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full w-4 h-4 flex items-center justify-center text-xs">
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            ))}
+            {form.images.length < 2 && (
+              <label className="w-16 h-16 rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-yellow-400 transition-colors">
+                {uploading ? <span className="text-xs text-gray-400">...</span> : <><Image className="w-5 h-5 text-gray-400" /><span className="text-[10px] text-gray-400 mt-0.5">Thêm ảnh</span></>}
+                <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} disabled={uploading} />
+              </label>
+            )}
+          </div>
+        </div>
+        <Button type="submit" className="w-full bg-yellow-500 hover:bg-yellow-600 text-white" disabled={createMut.isPending || uploading}>
+          {createMut.isPending ? "Đang lưu..." : "Thêm đánh giá"}
+        </Button>
+      </form>
+
+      {/* Existing reviews */}
+      <div>
+        <p className="text-sm font-semibold text-gray-700 mb-2">Đánh giá hiện có ({reviews?.length ?? 0})</p>
+        {isLoading ? <Skeleton className="h-20 w-full" /> : reviews?.length === 0 ? (
+          <p className="text-sm text-gray-400 text-center py-4">Chưa có đánh giá nào</p>
+        ) : (
+          <div className="space-y-2">
+            {reviews?.map((r: any) => (
+              <div key={r.id} className="flex items-start gap-3 bg-white rounded-xl p-3 border border-gray-100">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-yellow-400 to-orange-400 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                  {r.customerName.charAt(0)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-gray-800">{r.customerName}</span>
+                    <div className="flex gap-0.5">{[1,2,3,4,5].map(s => <Star key={s} className={`w-3 h-3 ${s <= r.rating ? "fill-yellow-400 text-yellow-400" : "text-gray-200"}`} />)}</div>
+                    {r.isVerified && <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">Đã mua</span>}
+                  </div>
+                  {r.comment && <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{r.comment}</p>}
+                  {r.images?.length > 0 && (
+                    <div className="flex gap-1 mt-1">
+                      {r.images.map((img: string, i: number) => (
+                        <img key={i} src={img} alt="" className="w-10 h-10 rounded-lg object-cover border border-gray-100" />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button onClick={() => { if (confirm("Xóa đánh giá này?")) deleteMut.mutate({ id: r.id }); }}
+                  className="p-1 text-gray-300 hover:text-red-500 rounded transition-colors flex-shrink-0">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

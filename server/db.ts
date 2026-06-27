@@ -438,6 +438,9 @@ export async function createReview(data: {
   content?: string;
   reviewerName?: string;
   reviewerEmail?: string;
+  images?: string[];
+  isVerified?: boolean;
+  isApproved?: boolean;
 }) {
   const db = await getDb();
   if (!db) return null;
@@ -446,9 +449,23 @@ export async function createReview(data: {
     customerName: data.reviewerName ?? "Khách hàng",
     rating: data.rating,
     comment: data.content ?? null,
-    isApproved: false,
+    images: data.images ?? [],
+    isVerified: data.isVerified ?? false,
+    isApproved: data.isApproved ?? false,
   });
+  // Cập nhật reviewCount và rating trung bình
+  const allReviews = await db.select().from(productReviews)
+    .where(and(eq(productReviews.productId, data.productId), eq(productReviews.isApproved, true)));
+  const count = allReviews.length;
+  const avg = count > 0 ? allReviews.reduce((s, r) => s + r.rating, 0) / count : 0;
+  await db.update(products).set({ reviewCount: count, rating: avg.toFixed(1) as any }).where(eq(products.id, data.productId));
   return result;
+}
+
+export async function adminDeleteReview(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(productReviews).where(eq(productReviews.id, id));
 }
 
 // ─── Customer Auth ────────────────────────────────────────────────────────────

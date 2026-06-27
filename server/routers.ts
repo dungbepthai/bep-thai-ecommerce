@@ -748,6 +748,9 @@ export const appRouter = router({
 
   // ─── Reviews ───────────────────────────────────────────────────────────────
   reviews: router({
+    list: publicProcedure
+      .input(z.object({ productId: z.number() }))
+      .query(({ input }) => db.getProductReviews(input.productId)),
     adminList: adminProcedure
       .input(z.object({ status: z.enum(["pending","approved","rejected"]).optional() }).optional())
       .query(({ input }) => db.getAdminReviews(input ?? {})),
@@ -773,6 +776,36 @@ export const appRouter = router({
           content: `Sản phẩm #${input.productId} vừa nhận được đánh giá ${input.rating}⭐ từ ${input.reviewerName ?? "khách hàng"}.`,
         });
         return review;
+      }),
+    adminCreate: adminProcedure
+      .input(z.object({
+        productId: z.number(),
+        customerName: z.string().min(1),
+        rating: z.number().min(1).max(5),
+        comment: z.string().optional(),
+        images: z.array(z.string()).default([]),
+        isVerified: z.boolean().default(true),
+      }))
+      .mutation(({ input }) => db.createReview({
+        productId: input.productId,
+        rating: input.rating,
+        content: input.comment,
+        reviewerName: input.customerName,
+        images: input.images,
+        isVerified: input.isVerified,
+        isApproved: true,
+      })),
+    adminDelete: adminProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(({ input }) => db.adminDeleteReview(input.id)),
+    uploadImage: adminProcedure
+      .input(z.object({ base64: z.string(), filename: z.string() }))
+      .mutation(async ({ input }) => {
+        const { storagePut } = await import("./storage");
+        const buf = Buffer.from(input.base64.replace(/^data:[^;]+;base64,/, ""), "base64");
+        const key = `reviews/${Date.now()}-${input.filename}`;
+        const { url } = await storagePut(key, buf, "image/jpeg");
+        return { url };
       }),
   }),
 

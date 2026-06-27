@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import {
   Star, ShoppingCart, ChevronLeft, Share2, Shield, Truck,
   RotateCcw, Phone, ChevronDown, ChevronUp, Tag, Zap, Package,
-  MessageCircle, Home
+  MessageCircle, Home, X
 } from "lucide-react";
 import StorefrontHeader from "@/components/StorefrontHeader";
 import Footer from "@/components/Footer";
@@ -119,6 +119,14 @@ export default function ProductDetail() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "reviews" | "description" | "related">("overview");
   const [selectedImg, setSelectedImg] = useState(0);
+  // Phone popup state
+  const [showPhonePopup, setShowPhonePopup] = useState(false);
+  const [phoneInput, setPhoneInput] = useState("");
+  const [phoneStep, setPhoneStep] = useState<"phone" | "name">("phone");
+  const [nameInput, setNameInput] = useState("");
+  const [pendingAction, setPendingAction] = useState<"cart" | "buy" | null>(null);
+  // Social proof toast state
+  const [socialProof, setSocialProof] = useState<{ name: string; amount: string } | null>(null);
   const sessionId = useMemo(() => getSessionId(), []);
 
   // Đọc thông tin nhân viên từ cookie (nếu đăng nhập)
@@ -150,6 +158,38 @@ export default function ProductDetail() {
     onSuccess: () => toast.success("Đã thêm vào giỏ hàng!"),
     onError: () => toast.error("Có lỗi xảy ra"),
   });
+  const loginOrRegister = trpc.customerAuth.loginOrRegister.useMutation({
+    onSuccess: (data) => {
+      localStorage.setItem("bt_customer", JSON.stringify(data.customer));
+      setShowPhonePopup(false);
+      if (pendingAction === "cart") cartUpsert.mutate({ sessionId, productId: product_id!, quantity: qty });
+      if (pendingAction === "buy") cartUpsert.mutate({ sessionId, productId: product_id!, quantity: qty }, { onSuccess: () => navigate("/gio-hang") });
+      setPendingAction(null);
+    },
+    onError: () => toast.error("Số điện thoại không hợp lệ"),
+  });
+
+  // Phone popup timer: show after 5-6s if no customer info
+  useEffect(() => {
+    const alreadyHasPhone = !!localStorage.getItem("bt_customer");
+    if (alreadyHasPhone) return;
+    const delay = 5000 + Math.random() * 1000; // 5-6s
+    const timer = setTimeout(() => setShowPhonePopup(true), delay);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Social proof toast: show after 30s with fake purchase data
+  useEffect(() => {
+    const NAMES = ["Nguyễn Văn A", "Trần Thị B", "Lê Minh C", "Phạm Thu D", "Hoàng Văn E", "Đỗ Thị F", "Vũ Quang G", "Bùi Lan H"];
+    const AMOUNTS = ["2.450.000đ", "3.200.000đ", "5.700.000đ", "8.900.000đ", "11.500.000đ", "15.200.000đ", "6.800.000đ", "4.100.000đ"];
+    const timer = setTimeout(() => {
+      const name = NAMES[Math.floor(Math.random() * NAMES.length)];
+      const amount = AMOUNTS[Math.floor(Math.random() * AMOUNTS.length)];
+      setSocialProof({ name, amount });
+      setTimeout(() => setSocialProof(null), 6000);
+    }, 30000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Scroll spy: update active tab based on scroll position
   useEffect(() => {
@@ -275,11 +315,15 @@ export default function ProductDetail() {
   const attrs = product.attributes as Record<string, string> | null;
   const imgList = images.length > 0 ? images : [{ id: 0, url: `https://images.unsplash.com/photo-1556911220-bff31c812dba?w=600&q=80`, altText: product.name }];
 
+  const hasPhone = !!localStorage.getItem("bt_customer");
+
   const handleAddToCart = () => {
+    if (!hasPhone) { setPendingAction("cart"); setShowPhonePopup(true); return; }
     cartUpsert.mutate({ sessionId, productId: product.id, quantity: qty });
   };
 
   const handleBuyNow = () => {
+    if (!hasPhone) { setPendingAction("buy"); setShowPhonePopup(true); return; }
     cartUpsert.mutate(
       { sessionId, productId: product.id, quantity: qty },
       { onSuccess: () => navigate("/gio-hang") }
@@ -573,6 +617,13 @@ export default function ProductDetail() {
                   </div>
                 </div>
                 <p className="text-sm text-gray-600 leading-relaxed">{review.comment}</p>
+                {Array.isArray((review as any).images) && (review as any).images.length > 0 && (
+                  <div className="flex gap-2 mt-2 flex-wrap">
+                    {(review as any).images.map((img: string, i: number) => (
+                      <img key={i} src={img} alt="" className="w-16 h-16 rounded-lg object-cover border border-gray-100 cursor-pointer hover:opacity-90 transition-opacity" onClick={() => window.open(img, '_blank')} />
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
             {reviews.length === 0 && (
@@ -758,6 +809,87 @@ export default function ProductDetail() {
       </div>
     </div>
     <Footer />
+
+    {/* ── Phone Popup ── */}
+    {showPhonePopup && (
+      <div className="fixed inset-0 z-[100] flex items-end justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
+        <div className="bg-white w-full max-w-lg rounded-t-2xl p-6 shadow-2xl animate-in slide-in-from-bottom duration-300">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-base font-bold text-gray-900">Nhập số điện thoại</h3>
+              <p className="text-xs text-gray-500 mt-0.5">Để sử dụng giỏ hàng và nhận voucher ưu đãi</p>
+            </div>
+            <button onClick={() => { setShowPhonePopup(false); setPendingAction(null); }} className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-colors">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {phoneStep === "phone" ? (
+            <>
+              <div className="flex gap-2">
+                <div className="flex items-center gap-1.5 border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-600 bg-gray-50">
+                  <span>🇻🇳</span> +84
+                </div>
+                <input
+                  type="tel"
+                  placeholder="Số điện thoại của bạn"
+                  value={phoneInput}
+                  onChange={e => setPhoneInput(e.target.value.replace(/\D/g, ""))}
+                  onKeyDown={e => e.key === "Enter" && phoneInput.length >= 9 && setPhoneStep("name")}
+                  className="flex-1 border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff2d55]"
+                  autoFocus
+                />
+              </div>
+              <Button
+                className="w-full mt-3 bg-[#ff2d55] hover:bg-[#e0264c] text-white h-12 rounded-xl font-semibold"
+                onClick={() => phoneInput.length >= 9 && setPhoneStep("name")}
+                disabled={phoneInput.length < 9}
+              >
+                Tiếp tục
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-gray-600 mb-3">Bạn muốn chúng tôi gọi bạn là gì? <span className="text-gray-400">(tuỳ chọn)</span></p>
+              <input
+                type="text"
+                placeholder="Tên của bạn"
+                value={nameInput}
+                onChange={e => setNameInput(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && loginOrRegister.mutate({ phone: phoneInput, name: nameInput || undefined })}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-[#ff2d55] mb-3"
+                autoFocus
+              />
+              <Button
+                className="w-full bg-[#ff2d55] hover:bg-[#e0264c] text-white h-12 rounded-xl font-semibold"
+                onClick={() => loginOrRegister.mutate({ phone: phoneInput, name: nameInput || undefined })}
+                disabled={loginOrRegister.isPending}
+              >
+                {loginOrRegister.isPending ? "Đang xử lý..." : "Xác nhận"}
+              </Button>
+            </>
+          )}
+          <p className="text-[10px] text-gray-400 text-center mt-3">Thông tin của bạn được bảo mật tuyệt đối</p>
+        </div>
+      </div>
+    )}
+
+    {/* ── Social Proof Toast ── */}
+    {socialProof && (
+      <div className="fixed bottom-20 left-3 right-3 z-[90] max-w-sm">
+        <div className="bg-white rounded-xl shadow-lg border border-gray-100 p-3 flex items-center gap-3 animate-in slide-in-from-left duration-300">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#ff2d55] to-orange-400 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+            {socialProof.name.charAt(0)}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-gray-800 truncate">{socialProof.name}</p>
+            <p className="text-[11px] text-gray-500">vừa đặt đơn hàng trị giá <span className="text-[#ff2d55] font-semibold">{socialProof.amount}</span></p>
+          </div>
+          <button onClick={() => setSocialProof(null)} className="text-gray-300 hover:text-gray-500 flex-shrink-0">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    )}
     </>
   );
 }
