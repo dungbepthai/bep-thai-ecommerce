@@ -488,6 +488,86 @@ export const appRouter = router({
     myStats: publicProcedure
       .input(z.object({ affiliateCode: z.string() }))
       .query(({ input }) => db.getStaffStatsByCode(input.affiliateCode)),
+
+    // Nhân viên tự cập nhật thông tin cá nhân
+    updateProfile: publicProcedure
+      .input(z.object({
+        staffId: z.number(),
+        phone: z.string().optional(),
+        email: z.string().email().optional().or(z.literal("")),
+        currentPassword: z.string().optional(),
+        newPassword: z.string().min(6).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const staffRow = await db.getStaffById(input.staffId);
+        if (!staffRow || !staffRow.isActive) throw new TRPCError({ code: "UNAUTHORIZED", message: "Không tìm thấy tài khoản" });
+
+        // Nếu đổi mật khẩu, kiểm tra mật khẩu hiện tại
+        let passwordHash: string | undefined;
+        if (input.newPassword) {
+          if (!staffRow.passwordHash) throw new TRPCError({ code: "BAD_REQUEST", message: "Tài khoản chưa có mật khẩu, liên hệ admin" });
+          if (!input.currentPassword) throw new TRPCError({ code: "BAD_REQUEST", message: "Vui lòng nhập mật khẩu hiện tại" });
+          const valid = await bcrypt.compare(input.currentPassword, staffRow.passwordHash);
+          if (!valid) throw new TRPCError({ code: "UNAUTHORIZED", message: "Mật khẩu hiện tại không đúng" });
+          passwordHash = await bcrypt.hash(input.newPassword, 10);
+        }
+
+        const updateData: any = {};
+        if (input.phone !== undefined) updateData.phone = input.phone || null;
+        if (input.email !== undefined) updateData.email = input.email || null;
+        if (passwordHash) updateData.passwordHash = passwordHash;
+
+        if (Object.keys(updateData).length > 0) {
+          await db.updateStaffMember(input.staffId, updateData);
+        }
+
+        // Lấy lại thông tin mới để cập nhật cookie
+        const updated = await db.getStaffById(input.staffId);
+        if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        const payload = {
+          id: updated.id,
+          name: updated.name,
+          phone: updated.phone,
+          email: updated.email,
+          affiliateCode: updated.affiliateCode,
+          commission: updated.commission,
+          avatarUrl: updated.avatarUrl,
+          username: updated.username,
+        };
+        ctx.res.cookie("bt_staff", JSON.stringify(payload), {
+          httpOnly: false,
+          maxAge: 60 * 60 * 24 * 30,
+          sameSite: "lax",
+          path: "/",
+        });
+        return { success: true, staff: payload };
+      }),
+
+    // Nhân viên tự upload ảnh đại diện
+    uploadMyAvatar: publicProcedure
+      .input(z.object({
+        staffId: z.number(),
+        base64: z.string().min(1),
+        mimeType: z.string().default("image/jpeg"),
+        filename: z.string().default("avatar.jpg"),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const staffRow = await db.getStaffById(input.staffId);
+        if (!staffRow || !staffRow.isActive) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const { storagePut } = await import('./storage');
+        const buf = Buffer.from(input.base64, 'base64');
+        const ext = input.filename.split('.').pop() ?? 'jpg';
+        const key = `staff/${input.staffId}/avatar_${Date.now()}.${ext}`;
+        const { url } = await storagePut(key, buf, input.mimeType);
+        await db.updateStaffMember(input.staffId, { avatarUrl: url });
+        // Cập nhật cookie
+        const updated = await db.getStaffById(input.staffId);
+        if (updated) {
+          const payload = { id: updated.id, name: updated.name, phone: updated.phone, email: updated.email, affiliateCode: updated.affiliateCode, commission: updated.commission, avatarUrl: updated.avatarUrl, username: updated.username };
+          ctx.res.cookie("bt_staff", JSON.stringify(payload), { httpOnly: false, maxAge: 60 * 60 * 24 * 30, sameSite: "lax", path: "/" });
+        }
+        return { url };
+      }),
   }),
 
   // ─── Admin Auth (username + password) ─────────────────────────────────────
