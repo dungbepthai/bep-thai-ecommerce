@@ -36,6 +36,19 @@ export default function AffiliateZaloButton() {
     { enabled: staffId !== null }
   );
 
+  // Rung sau 3s, lặp lại mỗi 8s
+  const [shaking, setShaking] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    const trigger = () => {
+      setShaking(true);
+      setTimeout(() => setShaking(false), 600);
+    };
+    const t1 = setTimeout(trigger, 3000);
+    const interval = setInterval(trigger, 8000);
+    return () => { clearTimeout(t1); clearInterval(interval); };
+  }, [visible]);
+
   if (!visible) return null;
 
   // Nếu có nhân viên affiliate và có số điện thoại → dùng số đó
@@ -52,7 +65,7 @@ export default function AffiliateZaloButton() {
       href={zaloUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-20 right-4 z-[60] flex flex-col items-center gap-1 group"
+      className={`fixed bottom-20 right-4 z-[60] flex flex-col items-center gap-1 group transition-transform ${shaking ? "animate-[zalo-shake_0.6s_ease-in-out]" : ""}`}
       aria-label={`Nhắn tin Zalo với ${name}`}
     >
       {/* Tooltip tên nhân viên */}

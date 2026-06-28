@@ -99,6 +99,19 @@
   --ring: oklch(0.65 0.22 27);
 }
 
+@keyframes zalo-shake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  10% { transform: rotate(-12deg) scale(1.08); }
+  20% { transform: rotate(12deg) scale(1.08); }
+  30% { transform: rotate(-10deg) scale(1.06); }
+  40% { transform: rotate(10deg) scale(1.06); }
+  50% { transform: rotate(-6deg) scale(1.04); }
+  60% { transform: rotate(6deg) scale(1.04); }
+  70% { transform: rotate(-3deg) scale(1.02); }
+  80% { transform: rotate(3deg) scale(1.02); }
+  90% { transform: rotate(0deg) scale(1); }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
