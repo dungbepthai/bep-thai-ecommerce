@@ -33,6 +33,7 @@ import AdminLogin from "./pages/admin/AdminLogin";
 import PaymentQR from "./pages/PaymentQR";
 import BlogPage from "./pages/BlogPage";
 import BlogPostPage from "./pages/BlogPostPage";
+import AffiliateZaloButton from "./components/AffiliateZaloButton";
 
 // Guard: kiểm tra cookie bt_admin, nếu chưa đăng nhập redirect về /admin/dang-nhap
 function AdminGuard({ children }: { children: React.ReactNode }) {
@@ -97,6 +98,7 @@ function App() {
         <TooltipProvider>
           <Toaster position="top-center" richColors />
           <PixelInjector />
+          <AffiliateZaloButton />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

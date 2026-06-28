@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
-  UserCheck, Award, Plus, Pencil, Trash2, X, Eye, EyeOff, KeyRound, User, Phone, Mail, Percent,
+  UserCheck, Award, Plus, Pencil, Trash2, X, Eye, EyeOff, KeyRound, User, Phone, Mail, Percent, Camera,
 } from "lucide-react";
 
 type StaffRow = {
@@ -15,6 +15,7 @@ type StaffRow = {
   email: string | null;
   username: string | null;
   affiliateCode: string;
+  avatarUrl?: string | null;
   commission: string | null;
   totalOrders: number;
   totalRevenue: string | null;
@@ -45,6 +46,34 @@ export default function AdminStaff() {
   const [form, setForm] = useState<FormData>(emptyForm);
   const [showPassword, setShowPassword] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarBase64, setAvatarBase64] = useState<string | null>(null);
+  const [avatarMime, setAvatarMime] = useState<string>("image/jpeg");
+  const [avatarFilename, setAvatarFilename] = useState<string>("avatar.jpg");
+
+  const uploadAvatarMut = trpc.staff.uploadAvatar.useMutation({
+    onSuccess: (data) => {
+      setAvatarPreview(data.url);
+      toast.success("Đã tải ảnh đại diện lên!");
+      utils.staff.list.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  function handleAvatarFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result as string;
+      const base64 = dataUrl.split(",")[1];
+      setAvatarPreview(dataUrl);
+      setAvatarBase64(base64);
+      setAvatarMime(file.type);
+      setAvatarFilename(file.name);
+    };
+    reader.readAsDataURL(file);
+  }
 
   const createMutation = trpc.staff.create.useMutation({
     onSuccess: () => {
@@ -91,6 +120,8 @@ export default function AdminStaff() {
       affiliateCode: s.affiliateCode,
       commission: Number(s.commission ?? 5),
     });
+    setAvatarPreview(s.avatarUrl ?? null);
+    setAvatarBase64(null);
     setShowPassword(false);
     setShowModal(true);
   }
@@ -99,6 +130,8 @@ export default function AdminStaff() {
     setShowModal(false);
     setEditTarget(null);
     setForm(emptyForm);
+    setAvatarPreview(null);
+    setAvatarBase64(null);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -116,6 +149,15 @@ export default function AdminStaff() {
         commission: form.commission,
       };
       if (form.password) payload.password = form.password;
+      // Upload avatar nếu có file mới
+      if (avatarBase64 && editTarget) {
+        uploadAvatarMut.mutate({
+          staffId: editTarget.id,
+          base64: avatarBase64,
+          mimeType: avatarMime,
+          filename: avatarFilename,
+        });
+      }
       updateMutation.mutate(payload);
     } else {
       if (!form.password) { toast.error("Vui lòng đặt mật khẩu cho tài khoản mới"); return; }
@@ -176,8 +218,14 @@ export default function AdminStaff() {
                   <tr key={s.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0 ${i === 0 ? "bg-yellow-400" : i === 1 ? "bg-gray-400" : "bg-primary/60"}`}>
-                          {i < 3 ? <Award className="w-4 h-4" /> : s.name.charAt(0)}
+                        <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border border-gray-100">
+                          {(s as any).avatarUrl ? (
+                            <img src={(s as any).avatarUrl} alt={s.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className={`w-full h-full flex items-center justify-center text-white font-bold text-sm ${i === 0 ? "bg-yellow-400" : i === 1 ? "bg-gray-400" : "bg-primary/60"}`}>
+                              {i < 3 ? <Award className="w-4 h-4" /> : s.name.charAt(0)}
+                            </div>
+                          )}
                         </div>
                         <div>
                           <p className="font-medium text-gray-800">{s.name}</p>
@@ -245,6 +293,24 @@ export default function AdminStaff() {
             </div>
 
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
+              {/* Avatar upload */}
+              <div className="flex flex-col items-center gap-2">
+                <div className="relative w-20 h-20">
+                  {avatarPreview ? (
+                    <img src={avatarPreview} alt="Avatar" className="w-20 h-20 rounded-full object-cover border-2 border-primary/30" />
+                  ) : (
+                    <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center border-2 border-dashed border-gray-300">
+                      <User className="w-8 h-8 text-gray-400" />
+                    </div>
+                  )}
+                  <label className="absolute bottom-0 right-0 bg-primary text-white rounded-full w-7 h-7 flex items-center justify-center cursor-pointer shadow-md hover:bg-primary/90 transition-colors">
+                    <Camera className="w-3.5 h-3.5" />
+                    <input type="file" accept="image/*" className="hidden" onChange={handleAvatarFile} />
+                  </label>
+                </div>
+                <p className="text-xs text-gray-400">Ảnh đại diện hiển thị trên nút chat Zalo</p>
+              </div>
+
               {/* Name */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Họ và tên *</label>

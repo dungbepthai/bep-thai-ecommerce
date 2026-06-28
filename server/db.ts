@@ -651,6 +651,7 @@ export async function updateStaffMember(id: number, data: {
   passwordHash?: string;
   commission?: number;
   isActive?: boolean;
+  avatarUrl?: string;
 }) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");

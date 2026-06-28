@@ -240,6 +240,7 @@ export const staff = mysqlTable("staff", {
   username: varchar("username", { length: 100 }).unique(),
   passwordHash: varchar("passwordHash", { length: 255 }),
   affiliateCode: varchar("affiliateCode", { length: 50 }).notNull().unique(),
+  avatarUrl: text("avatar_url"),
   totalOrders: int("totalOrders").default(0).notNull(),
   totalRevenue: decimal("totalRevenue", { precision: 15, scale: 0 }).default("0"),
   commission: decimal("commission", { precision: 5, scale: 2 }).default("5.00"),

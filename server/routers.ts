@@ -700,6 +700,21 @@ export const appRouter = router({
       .input(z.object({ code: z.string() }))
       .query(({ input }) => db.getStaffByAffiliateCode(input.code)),
 
+    // Public: lấy thông tin nhân viên theo ID (dùng cho nút chat Zalo)
+    getById: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const s = await db.getStaffById(input.id);
+        if (!s || !s.isActive) return null;
+        // Chỉ trả về các trường công khai
+        return {
+          id: s.id,
+          name: s.name,
+          phone: s.phone ?? null,
+          avatarUrl: s.avatarUrl ?? null,
+        };
+      }),
+
     // Admin CRUD
     create: adminProcedure
       .input(z.object({
@@ -727,6 +742,7 @@ export const appRouter = router({
         password: z.string().min(6).optional(),
         commission: z.number().min(0).max(100).optional(),
         isActive: z.boolean().optional(),
+        avatarUrl: z.string().optional(),
       }))
       .mutation(async ({ input }) => {
         const { id, password, ...rest } = input;
@@ -737,6 +753,23 @@ export const appRouter = router({
     delete: adminProcedure
       .input(z.object({ id: z.number() }))
       .mutation(({ input }) => db.deleteStaffMember(input.id)),
+
+    uploadAvatar: adminProcedure
+      .input(z.object({
+        staffId: z.number(),
+        base64: z.string().min(1),
+        mimeType: z.string().default("image/jpeg"),
+        filename: z.string().default("avatar.jpg"),
+      }))
+      .mutation(async ({ input }) => {
+        const { storagePut } = await import('./storage');
+        const buf = Buffer.from(input.base64, 'base64');
+        const ext = input.filename.split('.').pop() ?? 'jpg';
+        const key = `staff/${input.staffId}/avatar_${Date.now()}.${ext}`;
+        const { url } = await storagePut(key, buf, input.mimeType);
+        await db.updateStaffMember(input.staffId, { avatarUrl: url });
+        return { url };
+      }),
   }),
 
   // ─── Dashboard ──────────────────────────────────────────────────────────────
