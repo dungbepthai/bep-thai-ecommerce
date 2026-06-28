@@ -433,7 +433,7 @@ export default function ProductDetail() {
                   onClick={() => setSelectedImg(i)}
                   className={`flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition-all ${i === selectedImg ? "border-[#ff2d55]" : "border-gray-200"}`}
                 >
-                  <img src={img.url} alt="" className="w-full h-full object-cover" />
+                  <img src={img.url} alt={`Ảnh sản phẩm ${i + 1}`} className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
@@ -649,7 +649,7 @@ export default function ProductDetail() {
                 {Array.isArray((review as any).images) && (review as any).images.length > 0 && (
                   <div className="flex gap-2 mt-2 flex-wrap">
                     {(review as any).images.map((img: string, i: number) => (
-                      <img key={i} src={img} alt="" className="w-16 h-16 rounded-lg object-cover border border-gray-100 cursor-pointer hover:opacity-90 transition-opacity" onClick={() => window.open(img, '_blank')} />
+                      <img key={i} src={img} alt={`Ảnh đánh giá ${i + 1}`} className="w-16 h-16 rounded-lg object-cover border border-gray-100 cursor-pointer hover:opacity-90 transition-opacity" onClick={() => window.open(img, '_blank')} />
                     ))}
                   </div>
                 )}

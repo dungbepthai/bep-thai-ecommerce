@@ -115,6 +115,9 @@ export default function Home() {
         <FlashSaleBanner flashSale={flashSales[0]} />
       )}
 
+      {/* H2 ẩn cho SEO - mô tả trang */}
+      <h2 className="sr-only">Sản phẩm thiết bị bếp cao cấp tại Thái Nguyên</h2>
+
       {/* Category Filter */}
       {categories && categories.length > 0 && (
         <div className="bg-white border-b border-gray-100 sticky top-[56px] z-30">
@@ -172,6 +175,7 @@ export default function Home() {
 
       {/* Products Grid */}
       <div className="container py-3">
+        <h2 className="sr-only">Danh sách sản phẩm</h2>
         {productsLoading ? (
           <div className="grid grid-cols-2 gap-2.5">
             {Array.from({ length: 6 }).map((_, i) => (
