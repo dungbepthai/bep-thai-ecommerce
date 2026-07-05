@@ -7,7 +7,7 @@ import {
   Store, LogOut, TrendingUp, Package, DollarSign, Clock,
   Copy, Share2, ChevronRight, ArrowLeft, CheckCircle, Truck,
   XCircle, AlertCircle, RefreshCw, Link2, BarChart2, Eye, MousePointer,
-  User, Phone, Mail, KeyRound, Camera, Save
+  User, Phone, Mail, KeyRound, Camera, Save, Users
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -292,6 +292,23 @@ export default function StaffPortal() {
                 Chưa có dữ liệu thống kê
               </div>
             )}
+
+            {/* CRM: Khách của tôi hôm nay */}
+            <button
+              onClick={() => navigate("/nhan-vien/khach-hang")}
+              className="w-full bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between border border-primary/10"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 bg-red-50 rounded-xl flex items-center justify-center">
+                  <Users className="w-4 h-4 text-red-500" />
+                </div>
+                <div className="text-left">
+                  <p className="text-sm font-semibold text-gray-700">Khách của tôi hôm nay</p>
+                  <p className="text-xs text-gray-400">Chăm sóc khách hàng, nhắc follow-up tự động</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-gray-400" />
+            </button>
 
             {/* Affiliate Link */}
             <div className="bg-white rounded-2xl p-4 shadow-sm">

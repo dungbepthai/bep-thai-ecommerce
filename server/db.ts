@@ -1,4 +1,4 @@
-import { eq, desc, asc, like, and, or, inArray, sql, gte, lte } from "drizzle-orm";
+import { eq, desc, asc, like, and, or, inArray, notInArray, sql, gte, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users,
@@ -8,6 +8,8 @@ import {
   vouchers, flashSales, staff,
   posts, postProducts, pixelSettings, sheetsSyncConfig, cartItems, adminAccounts,
   affiliateLinks, affiliateClicks, systemConfig,
+  crmLeads, crmInteractions, crmQuickReplies,
+  InsertCrmLead, InsertCrmInteraction,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -627,6 +629,9 @@ export async function createStaffMember(data: {
   passwordHash?: string;
   affiliateCode: string;
   commission?: number;
+  crmRole?: "sale" | "quan_ly" | "ceo";
+  crmMinThreshold?: number;
+  crmTargetThreshold?: number;
 }) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
@@ -639,6 +644,9 @@ export async function createStaffMember(data: {
     affiliateCode: data.affiliateCode.toUpperCase(),
     commission: data.commission?.toString() ?? "5.00",
     isActive: true,
+    crmRole: data.crmRole ?? "sale",
+    crmMinThreshold: data.crmMinThreshold?.toString(),
+    crmTargetThreshold: data.crmTargetThreshold?.toString(),
   });
   return { id: (result as any).insertId };
 }
@@ -652,11 +660,16 @@ export async function updateStaffMember(id: number, data: {
   commission?: number;
   isActive?: boolean;
   avatarUrl?: string;
+  crmRole?: "sale" | "quan_ly" | "ceo";
+  crmMinThreshold?: number;
+  crmTargetThreshold?: number;
 }) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
   const updateData: any = { ...data };
   if (data.commission !== undefined) updateData.commission = data.commission.toString();
+  if (data.crmMinThreshold !== undefined) updateData.crmMinThreshold = data.crmMinThreshold.toString();
+  if (data.crmTargetThreshold !== undefined) updateData.crmTargetThreshold = data.crmTargetThreshold.toString();
   await db.update(staff).set(updateData).where(eq(staff.id, id));
   return { success: true };
 }
@@ -1074,4 +1087,352 @@ export async function getBlogCategories() {
     .from(posts)
     .where(and(eq(posts.isPublished, true), publishedFilter));
   return rows.map((r) => r.category).filter(Boolean) as string[];
+}
+
+// ─── CRM: Khách hàng đang chăm (khác bảng `customers` — khách đã từng đặt đơn) ─
+const CRM_STALE_DAYS = 3;
+const CRM_CLOSED_STATUSES: Array<"chot" | "khong_chot"> = ["chot", "khong_chot"];
+
+const crmLeadListFields = {
+  id: crmLeads.id,
+  name: crmLeads.name,
+  phone: crmLeads.phone,
+  source: crmLeads.source,
+  status: crmLeads.status,
+  orderValue: crmLeads.orderValue,
+  nextFollowUpAt: crmLeads.nextFollowUpAt,
+  lastInteractionAt: crmLeads.lastInteractionAt,
+  createdAt: crmLeads.createdAt,
+  assignedStaffId: crmLeads.assignedStaffId,
+};
+
+// Lấy nội dung tương tác gần nhất cho mỗi khách — để hiện "lần liên hệ gần nhất" trên thẻ
+async function getLastInteractionNotes(leadIds: number[]): Promise<Map<number, string | null>> {
+  const map = new Map<number, string | null>();
+  const db = await getDb();
+  if (!db || leadIds.length === 0) return map;
+  const notes = await db.select({
+    leadId: crmInteractions.leadId,
+    content: crmInteractions.content,
+    createdAt: crmInteractions.createdAt,
+  })
+    .from(crmInteractions)
+    .where(inArray(crmInteractions.leadId, leadIds))
+    .orderBy(desc(crmInteractions.createdAt));
+  for (const n of notes) {
+    if (!map.has(n.leadId)) map.set(n.leadId, n.content);
+  }
+  return map;
+}
+
+// Màn hình chính của sale: "Khách của tôi hôm nay" — 3 nhóm ưu tiên
+export async function getCrmLeadsForStaff(staffId: number) {
+  const db = await getDb();
+  if (!db) return { followUpToday: [], newLeads: [], waiting: [] };
+
+  const baseRows = await db.select(crmLeadListFields)
+    .from(crmLeads)
+    .where(and(eq(crmLeads.assignedStaffId, staffId), notInArray(crmLeads.status, CRM_CLOSED_STATUSES)))
+    .orderBy(desc(crmLeads.updatedAt));
+
+  const notes = await getLastInteractionNotes(baseRows.map((r) => r.id));
+  const rows = baseRows.map((r) => ({ ...r, lastNote: notes.get(r.id) ?? null }));
+
+  const now = Date.now();
+  const staleThreshold = now - CRM_STALE_DAYS * 24 * 60 * 60 * 1000;
+
+  const followUpToday: typeof rows = [];
+  const newLeads: typeof rows = [];
+  const waiting: typeof rows = [];
+
+  for (const lead of rows) {
+    const overdueFollowUp = lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt).getTime() <= now : false;
+    const staleInProgress = lead.status === "dang_cham" && !!lead.lastInteractionAt && new Date(lead.lastInteractionAt).getTime() <= staleThreshold;
+    if (overdueFollowUp || staleInProgress) followUpToday.push(lead);
+    else if (lead.status === "moi") newLeads.push(lead);
+    else waiting.push(lead);
+  }
+
+  const urgency = (lead: (typeof rows)[number]) =>
+    lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt).getTime() : new Date(lead.lastInteractionAt ?? lead.createdAt).getTime();
+  followUpToday.sort((a, b) => urgency(a) - urgency(b));
+  newLeads.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  waiting.sort((a, b) => urgency(a) - urgency(b));
+
+  return { followUpToday, newLeads, waiting };
+}
+
+// Tìm kiếm nhanh theo SĐT hoặc tên
+export async function searchCrmLeads(query: string, scopeStaffId?: number) {
+  const db = await getDb();
+  const q = query.trim();
+  if (!db || !q) return [];
+  const digits = q.replace(/\D/g, "");
+  const searchCondition = digits.length >= 3
+    ? or(like(crmLeads.name, `%${q}%`), like(crmLeads.phone, `%${digits}%`))
+    : like(crmLeads.name, `%${q}%`);
+  const where = scopeStaffId ? and(searchCondition, eq(crmLeads.assignedStaffId, scopeStaffId)) : searchCondition;
+
+  const rows = await db.select({ ...crmLeadListFields, assignedStaffName: staff.name })
+    .from(crmLeads)
+    .leftJoin(staff, eq(staff.id, crmLeads.assignedStaffId))
+    .where(where)
+    .orderBy(desc(crmLeads.updatedAt))
+    .limit(20);
+  const notes = await getLastInteractionNotes(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, lastNote: notes.get(r.id) ?? null }));
+}
+
+export async function getCrmLeadByPhone(phone: string) {
+  const db = await getDb();
+  if (!db) return null;
+  const digits = phone.replace(/\D/g, "");
+  const rows = await db.select().from(crmLeads).where(eq(crmLeads.phone, digits)).limit(1);
+  return rows[0] ?? null;
+}
+
+// Hồ sơ khách đầy đủ: thông tin + toàn bộ timeline tương tác
+export async function getCrmLeadDetail(leadId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select({ ...crmLeadListFields, assignedStaffName: staff.name })
+    .from(crmLeads)
+    .leftJoin(staff, eq(staff.id, crmLeads.assignedStaffId))
+    .where(eq(crmLeads.id, leadId))
+    .limit(1);
+  const lead = rows[0];
+  if (!lead) return null;
+
+  const interactions = await db.select({
+    id: crmInteractions.id,
+    type: crmInteractions.type,
+    content: crmInteractions.content,
+    statusBefore: crmInteractions.statusBefore,
+    statusAfter: crmInteractions.statusAfter,
+    createdAt: crmInteractions.createdAt,
+    staffId: crmInteractions.staffId,
+    staffName: staff.name,
+  })
+    .from(crmInteractions)
+    .leftJoin(staff, eq(staff.id, crmInteractions.staffId))
+    .where(eq(crmInteractions.leadId, leadId))
+    .orderBy(desc(crmInteractions.createdAt));
+
+  return { lead, interactions };
+}
+
+export async function createCrmLead(data: {
+  name: string;
+  phone: string;
+  source: "ads" | "personal_channel" | "returning_customer";
+  assignedStaffId: number;
+  initialNote?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const phone = data.phone.replace(/\D/g, "");
+  const now = new Date();
+  const [result] = await db.insert(crmLeads).values({
+    name: data.name,
+    phone,
+    source: data.source,
+    assignedStaffId: data.assignedStaffId,
+    status: "moi",
+    lastInteractionAt: now,
+  } satisfies InsertCrmLead);
+  const leadId = (result as any).insertId as number;
+  if (data.initialNote) {
+    await db.insert(crmInteractions).values({
+      leadId,
+      staffId: data.assignedStaffId,
+      type: "nhan_tin",
+      content: data.initialNote,
+      statusAfter: "moi",
+    } satisfies InsertCrmInteraction);
+  }
+  return { id: leadId };
+}
+
+// Thao tác nhanh: ghi 1 tương tác + cập nhật trạng thái/hẹn follow-up tiếp theo
+export async function logCrmInteraction(data: {
+  leadId: number;
+  staffId: number;
+  type: "nhan_tin" | "goi_dien" | "gap_truc_tiep";
+  content?: string;
+  newStatus: "moi" | "dang_cham" | "da_bao_gia" | "chot" | "khong_chot" | "dai_han";
+  nextFollowUpAt?: Date | null;
+  orderValue?: number;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const [lead] = await db.select().from(crmLeads).where(eq(crmLeads.id, data.leadId)).limit(1);
+  if (!lead) throw new Error("Không tìm thấy khách hàng");
+
+  await db.insert(crmInteractions).values({
+    leadId: data.leadId,
+    staffId: data.staffId,
+    type: data.type,
+    content: data.content,
+    statusBefore: lead.status,
+    statusAfter: data.newStatus,
+  } satisfies InsertCrmInteraction);
+
+  const now = new Date();
+  const updateData: Record<string, unknown> = {
+    status: data.newStatus,
+    lastInteractionAt: now,
+    nextFollowUpAt: data.nextFollowUpAt ?? null,
+  };
+  if (data.orderValue !== undefined) updateData.orderValue = data.orderValue.toString();
+  if (data.newStatus === "chot" && lead.status !== "chot") updateData.closedAt = now;
+
+  await db.update(crmLeads).set(updateData).where(eq(crmLeads.id, data.leadId));
+  return { success: true };
+}
+
+// ─── CRM: Màn hình quản lý (xem toàn đội, chuyển khách, khách bị treo) ────────
+export async function getAllCrmLeads(filters: { staffId?: number; source?: string; status?: string; search?: string }) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = [];
+  if (filters.staffId) conditions.push(eq(crmLeads.assignedStaffId, filters.staffId));
+  if (filters.source) conditions.push(eq(crmLeads.source, filters.source as any));
+  if (filters.status) conditions.push(eq(crmLeads.status, filters.status as any));
+  if (filters.search?.trim()) {
+    const q = filters.search.trim();
+    const digits = q.replace(/\D/g, "");
+    conditions.push(digits.length >= 3 ? or(like(crmLeads.name, `%${q}%`), like(crmLeads.phone, `%${digits}%`)) : like(crmLeads.name, `%${q}%`));
+  }
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const rows = await db.select({ ...crmLeadListFields, assignedStaffName: staff.name })
+    .from(crmLeads)
+    .leftJoin(staff, eq(staff.id, crmLeads.assignedStaffId))
+    .where(where)
+    .orderBy(desc(crmLeads.updatedAt))
+    .limit(500);
+  const notes = await getLastInteractionNotes(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, lastNote: notes.get(r.id) ?? null }));
+}
+
+export async function reassignCrmLead(leadId: number, newStaffId: number, actingStaffId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const [lead] = await db.select().from(crmLeads).where(eq(crmLeads.id, leadId)).limit(1);
+  if (!lead) throw new Error("Không tìm thấy khách hàng");
+  await db.update(crmLeads).set({ assignedStaffId: newStaffId }).where(eq(crmLeads.id, leadId));
+  await db.insert(crmInteractions).values({
+    leadId,
+    staffId: actingStaffId,
+    type: "nhan_tin",
+    content: "Đã chuyển khách sang nhân viên khác phụ trách",
+    statusBefore: lead.status,
+    statusAfter: lead.status,
+  } satisfies InsertCrmInteraction);
+  return { success: true };
+}
+
+// Khách "bị treo" quá lâu không ai cập nhật — để quản lý nhắc đúng người
+export async function getStuckCrmLeads(days: number = CRM_STALE_DAYS) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ ...crmLeadListFields, assignedStaffName: staff.name })
+    .from(crmLeads)
+    .leftJoin(staff, eq(staff.id, crmLeads.assignedStaffId))
+    .where(sql`${crmLeads.status} NOT IN ('chot','khong_chot') AND COALESCE(${crmLeads.lastInteractionAt}, ${crmLeads.createdAt}) <= DATE_SUB(NOW(), INTERVAL ${days} DAY)`)
+    .orderBy(asc(sql`COALESCE(${crmLeads.lastInteractionAt}, ${crmLeads.createdAt})`));
+}
+
+// ─── CRM: Câu mẫu ghi chú nhanh ────────────────────────────────────────────────
+const CRM_DEFAULT_QUICK_REPLIES = [
+  "Đã gọi, khách chưa quyết",
+  "Đã báo giá, chờ phản hồi",
+  "Không nghe máy",
+  "Khách yêu cầu gọi lại sau",
+];
+
+export async function getCrmQuickReplies() {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select().from(crmQuickReplies).where(eq(crmQuickReplies.isActive, true)).orderBy(asc(crmQuickReplies.sortOrder));
+  if (rows.length > 0) return rows;
+  // Lần đầu dùng CRM: gieo sẵn vài câu mẫu để sale dùng ngay
+  await db.insert(crmQuickReplies).values(CRM_DEFAULT_QUICK_REPLIES.map((content, sortOrder) => ({ content, sortOrder })));
+  return db.select().from(crmQuickReplies).where(eq(crmQuickReplies.isActive, true)).orderBy(asc(crmQuickReplies.sortOrder));
+}
+
+export async function createCrmQuickReply(content: string) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const [maxRow] = await db.select({ max: sql<number>`max(sortOrder)` }).from(crmQuickReplies);
+  await db.insert(crmQuickReplies).values({ content, sortOrder: Number(maxRow?.max ?? 0) + 1 });
+  return { success: true };
+}
+
+export async function updateCrmQuickReply(id: number, data: { content?: string; isActive?: boolean }) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.update(crmQuickReplies).set(data).where(eq(crmQuickReplies.id, id));
+  return { success: true };
+}
+
+export async function deleteCrmQuickReply(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(crmQuickReplies).where(eq(crmQuickReplies.id, id));
+  return { success: true };
+}
+
+// ─── CRM: Dashboard CEO ────────────────────────────────────────────────────────
+export async function getCrmCeoDashboard() {
+  const db = await getDb();
+  if (!db) return null;
+
+  const [totals] = await db.select({
+    totalLeads: sql<number>`count(*)`,
+    closedCount: sql<number>`sum(case when ${crmLeads.status} = 'chot' then 1 else 0 end)`,
+    lostCount: sql<number>`sum(case when ${crmLeads.status} = 'khong_chot' then 1 else 0 end)`,
+    closedRevenue: sql<number>`sum(case when ${crmLeads.status} = 'chot' then ${crmLeads.orderValue} else 0 end)`,
+  }).from(crmLeads);
+
+  const bySource = await db.select({
+    source: crmLeads.source,
+    total: sql<number>`count(*)`,
+    closed: sql<number>`sum(case when ${crmLeads.status} = 'chot' then 1 else 0 end)`,
+    revenue: sql<number>`sum(case when ${crmLeads.status} = 'chot' then ${crmLeads.orderValue} else 0 end)`,
+  }).from(crmLeads).groupBy(crmLeads.source);
+
+  const byStaff = await db.select({
+    staffId: crmLeads.assignedStaffId,
+    staffName: staff.name,
+    minThreshold: staff.crmMinThreshold,
+    targetThreshold: staff.crmTargetThreshold,
+    total: sql<number>`count(*)`,
+    closed: sql<number>`sum(case when ${crmLeads.status} = 'chot' then 1 else 0 end)`,
+    revenue: sql<number>`sum(case when ${crmLeads.status} = 'chot' then ${crmLeads.orderValue} else 0 end)`,
+  })
+    .from(crmLeads)
+    .leftJoin(staff, eq(staff.id, crmLeads.assignedStaffId))
+    .groupBy(crmLeads.assignedStaffId, staff.name, staff.crmMinThreshold, staff.crmTargetThreshold);
+
+  const revenueByDay = await db.select({
+    day: sql<string>`DATE(${crmLeads.closedAt})`,
+    revenue: sql<number>`sum(${crmLeads.orderValue})`,
+    count: sql<number>`count(*)`,
+  })
+    .from(crmLeads)
+    .where(and(eq(crmLeads.status, "chot"), sql`${crmLeads.closedAt} >= DATE_SUB(NOW(), INTERVAL 30 DAY)`))
+    .groupBy(sql`DATE(${crmLeads.closedAt})`)
+    .orderBy(sql`DATE(${crmLeads.closedAt})`);
+
+  return {
+    totalLeads: Number(totals?.totalLeads ?? 0),
+    closedCount: Number(totals?.closedCount ?? 0),
+    lostCount: Number(totals?.lostCount ?? 0),
+    closedRevenue: Number(totals?.closedRevenue ?? 0),
+    closeRate: totals?.totalLeads ? Number(totals.closedCount) / Number(totals.totalLeads) : 0,
+    bySource,
+    byStaff,
+    revenueByDay,
+  };
 }

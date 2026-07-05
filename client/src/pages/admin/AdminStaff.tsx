@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
-  UserCheck, Award, Plus, Pencil, Trash2, X, Eye, EyeOff, KeyRound, User, Phone, Mail, Percent, Camera,
+  UserCheck, Award, Plus, Pencil, Trash2, X, Eye, EyeOff, KeyRound, User, Phone, Mail, Percent, Camera, ShieldCheck,
 } from "lucide-react";
 
 type StaffRow = {
@@ -20,6 +20,9 @@ type StaffRow = {
   totalOrders: number;
   totalRevenue: string | null;
   isActive: boolean;
+  crmRole?: "sale" | "quan_ly" | "ceo";
+  crmMinThreshold?: string | null;
+  crmTargetThreshold?: string | null;
 };
 
 type FormData = {
@@ -30,11 +33,16 @@ type FormData = {
   password: string;
   affiliateCode: string;
   commission: number;
+  crmRole: "sale" | "quan_ly" | "ceo";
+  crmMinThreshold: string;
+  crmTargetThreshold: string;
 };
+
+const CRM_ROLE_LABELS: Record<string, string> = { sale: "Sale", quan_ly: "Quản lý", ceo: "CEO" };
 
 const emptyForm: FormData = {
   name: "", phone: "", email: "", username: "", password: "",
-  affiliateCode: "", commission: 5,
+  affiliateCode: "", commission: 5, crmRole: "sale", crmMinThreshold: "", crmTargetThreshold: "",
 };
 
 export default function AdminStaff() {
@@ -119,6 +127,9 @@ export default function AdminStaff() {
       password: "",
       affiliateCode: s.affiliateCode,
       commission: Number(s.commission ?? 5),
+      crmRole: s.crmRole ?? "sale",
+      crmMinThreshold: s.crmMinThreshold ?? "",
+      crmTargetThreshold: s.crmTargetThreshold ?? "",
     });
     setAvatarPreview(s.avatarUrl ?? null);
     setAvatarBase64(null);
@@ -147,6 +158,9 @@ export default function AdminStaff() {
         email: form.email || undefined,
         username: form.username || undefined,
         commission: form.commission,
+        crmRole: form.crmRole,
+        crmMinThreshold: form.crmMinThreshold ? Number(form.crmMinThreshold) : undefined,
+        crmTargetThreshold: form.crmTargetThreshold ? Number(form.crmTargetThreshold) : undefined,
       };
       if (form.password) payload.password = form.password;
       // Upload avatar nếu có file mới
@@ -169,6 +183,9 @@ export default function AdminStaff() {
         password: form.password,
         affiliateCode: form.affiliateCode,
         commission: form.commission,
+        crmRole: form.crmRole,
+        crmMinThreshold: form.crmMinThreshold ? Number(form.crmMinThreshold) : undefined,
+        crmTargetThreshold: form.crmTargetThreshold ? Number(form.crmTargetThreshold) : undefined,
       });
     }
   }
@@ -209,6 +226,7 @@ export default function AdminStaff() {
                   <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Mã Affiliate</th>
                   <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Đơn / Doanh thu</th>
                   <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Hoa hồng</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Vai trò CRM</th>
                   <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Trạng thái</th>
                   <th className="px-4 py-3"></th>
                 </tr>
@@ -248,6 +266,14 @@ export default function AdminStaff() {
                       <p className="text-xs text-gray-400">{formatPrice(Number(s.totalRevenue))}</p>
                     </td>
                     <td className="px-4 py-3 text-green-600 font-medium">{s.commission ?? 0}%</td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                        (s as StaffRow).crmRole === "ceo" ? "bg-purple-100 text-purple-600" :
+                        (s as StaffRow).crmRole === "quan_ly" ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-500"
+                      }`}>
+                        {CRM_ROLE_LABELS[(s as StaffRow).crmRole ?? "sale"]}
+                      </span>
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`text-xs px-2 py-0.5 rounded-full ${s.isActive ? "bg-green-100 text-green-600" : "bg-gray-100 text-gray-500"}`}>
                         {s.isActive ? "Hoạt động" : "Ngừng"}
@@ -438,6 +464,48 @@ export default function AdminStaff() {
                     />
                   </div>
                 </div>
+              </div>
+
+              <div className="border-t border-gray-100 pt-4">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Vai trò CRM (chăm sóc khách hàng)</p>
+                <div className="mb-3">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Vai trò</label>
+                  <div className="relative">
+                    <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <select
+                      value={form.crmRole}
+                      onChange={e => setForm(f => ({ ...f, crmRole: e.target.value as FormData["crmRole"] }))}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-2.5 pl-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary appearance-none bg-white"
+                    >
+                      <option value="sale">Sale — chăm khách của mình</option>
+                      <option value="quan_ly">Quản lý — xem toàn đội, chuyển khách</option>
+                      <option value="ceo">CEO — dashboard tổng quan</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Doanh số tối thiểu/tháng</label>
+                    <input
+                      type="number"
+                      value={form.crmMinThreshold}
+                      onChange={e => setForm(f => ({ ...f, crmMinThreshold: e.target.value }))}
+                      placeholder="VD: 50000000"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Doanh số mục tiêu/tháng</label>
+                    <input
+                      type="number"
+                      value={form.crmTargetThreshold}
+                      onChange={e => setForm(f => ({ ...f, crmTargetThreshold: e.target.value }))}
+                      placeholder="VD: 100000000"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-gray-400 mt-2">Dùng để so sánh hiệu suất trong Dashboard CEO — áp dụng cho nhân viên sale</p>
               </div>
 
               {/* Active toggle (edit only) */}

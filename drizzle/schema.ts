@@ -245,6 +245,11 @@ export const staff = mysqlTable("staff", {
   totalRevenue: decimal("totalRevenue", { precision: 15, scale: 0 }).default("0"),
   commission: decimal("commission", { precision: 5, scale: 2 }).default("5.00"),
   isActive: boolean("isActive").default(true).notNull(),
+  // CRM: vai trò dùng để phân quyền màn hình CRM (sale chỉ thấy khách của mình,
+  // quản lý thấy toàn đội, CEO thấy dashboard tổng)
+  crmRole: mysqlEnum("crmRole", ["sale", "quan_ly", "ceo"]).default("sale").notNull(),
+  crmMinThreshold: decimal("crmMinThreshold", { precision: 15, scale: 0 }),
+  crmTargetThreshold: decimal("crmTargetThreshold", { precision: 15, scale: 0 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -363,3 +368,48 @@ export const systemConfig = mysqlTable("system_config", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type SystemConfig = typeof systemConfig.$inferSelect;
+
+// ─── CRM: Khách hàng (leads) ───────────────────────────────────────────────────
+// Đây là "khách đang chăm" (Zalo, gọi điện...) — khác với bảng `customers` (khách đã từng đặt đơn trên web)
+export const crmLeads = mysqlTable("crm_leads", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 20 }).notNull().unique(),
+  source: mysqlEnum("source", ["ads", "personal_channel", "returning_customer"]).notNull(),
+  assignedStaffId: int("assignedStaffId").notNull(),
+  status: mysqlEnum("status", ["moi", "dang_cham", "da_bao_gia", "chot", "khong_chot", "dai_han"])
+    .default("moi")
+    .notNull(),
+  orderValue: decimal("orderValue", { precision: 15, scale: 0 }),
+  nextFollowUpAt: timestamp("nextFollowUpAt"),
+  lastInteractionAt: timestamp("lastInteractionAt"),
+  closedAt: timestamp("closedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type CrmLead = typeof crmLeads.$inferSelect;
+export type InsertCrmLead = typeof crmLeads.$inferInsert;
+
+// ─── CRM: Lịch sử tương tác ────────────────────────────────────────────────────
+export const crmInteractions = mysqlTable("crm_interactions", {
+  id: int("id").autoincrement().primaryKey(),
+  leadId: int("leadId").notNull(),
+  staffId: int("staffId").notNull(),
+  type: mysqlEnum("type", ["nhan_tin", "goi_dien", "gap_truc_tiep"]).default("nhan_tin").notNull(),
+  content: text("content"),
+  statusBefore: varchar("statusBefore", { length: 30 }),
+  statusAfter: varchar("statusAfter", { length: 30 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type CrmInteraction = typeof crmInteractions.$inferSelect;
+export type InsertCrmInteraction = typeof crmInteractions.$inferInsert;
+
+// ─── CRM: Câu mẫu ghi chú nhanh ────────────────────────────────────────────────
+export const crmQuickReplies = mysqlTable("crm_quick_replies", {
+  id: int("id").autoincrement().primaryKey(),
+  content: varchar("content", { length: 255 }).notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type CrmQuickReply = typeof crmQuickReplies.$inferSelect;

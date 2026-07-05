@@ -29,6 +29,10 @@ import UnifiedLoginPage from "./pages/UnifiedLoginPage";
 import CustomerAccount from "./pages/CustomerAccount";
 import StaffLogin from "./pages/staff/StaffLogin";
 import StaffPortal from "./pages/staff/StaffPortal";
+import CrmToday from "./pages/staff/crm/CrmToday";
+import CrmLeadDetail from "./pages/staff/crm/CrmLeadDetail";
+import CrmManager from "./pages/staff/crm/CrmManager";
+import CrmDashboard from "./pages/staff/crm/CrmDashboard";
 import AdminLogin from "./pages/admin/AdminLogin";
 import PaymentQR from "./pages/PaymentQR";
 import BlogPage from "./pages/BlogPage";
@@ -71,6 +75,10 @@ function Router() {
       <Route path="/blog/:slug" component={BlogPostPage} />
       <Route path="/nhan-vien/dang-nhap" component={StaffLogin} />
       <Route path="/nhan-vien/portal" component={StaffPortal} />
+      <Route path="/nhan-vien/khach-hang" component={CrmToday} />
+      <Route path="/nhan-vien/khach-hang/quan-ly" component={CrmManager} />
+      <Route path="/nhan-vien/khach-hang/dashboard" component={CrmDashboard} />
+      <Route path="/nhan-vien/khach-hang/:id" component={CrmLeadDetail} />
 
       {/* Admin */}
       <Route path="/admin/dang-nhap" component={AdminLogin} />
