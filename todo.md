@@ -177,6 +177,21 @@
 - [x] Thêm link Blog vào navigation header storefront
 - [x] Nhập sẵn 20 bài SEO Fudeer T8 Turbo theo lịch đăng (27/6 - 1/7/2026)
 
+## CRM nội bộ — chăm sóc khách hàng (Tuần 1-4 theo spec)
+- [x] DB: bảng crm_leads (khách hàng đang chăm), crm_interactions (lịch sử tương tác), crm_quick_replies (câu mẫu nhanh)
+- [x] DB: mở rộng bảng staff — crmRole (sale/quan_ly/ceo), crmMinThreshold, crmTargetThreshold
+- [x] API crm.*: myToday (3 nhóm ưu tiên), search, detail, create, logInteraction, quickReplies
+- [x] API crm.* quản lý: managerList (filter theo sale/nguồn/trạng thái), stuckLeads, reassign, teamStaff, CRUD câu mẫu
+- [x] API crm.ceoDashboard: doanh số theo ngày, tỉ lệ chốt theo nguồn/nhân viên so ngưỡng tối thiểu/mục tiêu
+- [x] Trang Sale: /nhan-vien/khach-hang — "Khách của tôi hôm nay" (Cần follow-up/Khách mới/Đang chờ), tìm kiếm nhanh, FAB thêm khách
+- [x] Thao tác nhanh trên thẻ khách: gọi trực tiếp, cập nhật 10 giây (loại tương tác, câu mẫu nhanh, trạng thái, hẹn follow-up)
+- [x] Trang /nhan-vien/khach-hang/:id — hồ sơ khách đầy đủ + timeline lịch sử chăm sóc
+- [x] Tự động nhắc: khách "Đang chăm" quá 3 ngày không cập nhật tự nổi lên nhóm "Cần follow-up hôm nay"
+- [x] Trang quản lý /nhan-vien/khach-hang/quan-ly — xem toàn đội, chuyển khách, danh sách khách bị treo, quản lý câu mẫu
+- [x] Trang CEO /nhan-vien/khach-hang/dashboard — doanh số, tỉ lệ chốt, hiệu suất từng sale so với ngưỡng
+- [x] Admin Nhân viên: gán vai trò CRM (Sale/Quản lý/CEO) + ngưỡng doanh số tối thiểu/mục tiêu
+- [ ] Nhắc follow-up qua push notification / Zalo OA thực sự (cần hạ tầng OA riêng, hiện tại nhắc bằng hiển thị nổi bật trong app)
+
 ## Blog nâng cao: chủ đề + tag sản phẩm (bổ sung)
 - [x] Sửa lỗi Blog trống: fix timezone publishedAt dùng SQL NOW() thay vì new Date()
 - [x] Thêm phân loại chủ đề (9 chủ đề) vào Blog công khai và Admin Blog

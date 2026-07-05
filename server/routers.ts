@@ -15,6 +15,15 @@ const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
   return next({ ctx });
 });
 
+// CRM: xác thực nhân viên gọi API có đúng vai trò quản lý/CEO không (theo staffId nhân viên đã đăng nhập)
+async function assertCrmManager(staffId: number) {
+  const s = await db.getStaffById(staffId);
+  if (!s || !s.isActive || (s.crmRole !== "quan_ly" && s.crmRole !== "ceo")) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Chỉ quản lý mới có quyền truy cập" });
+  }
+  return s;
+}
+
 export const appRouter = router({
   system: systemRouter,
 
@@ -780,7 +789,7 @@ export const appRouter = router({
       .input(z.object({ code: z.string() }))
       .query(({ input }) => db.getStaffByAffiliateCode(input.code)),
 
-    // Public: lấy thông tin nhân viên theo ID (dùng cho nút chat Zalo)
+    // Public: lấy thông tin nhân viên theo ID (dùng cho nút chat Zalo + vai trò CRM)
     getById: publicProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ input }) => {
@@ -792,6 +801,7 @@ export const appRouter = router({
           name: s.name,
           phone: s.phone ?? null,
           avatarUrl: s.avatarUrl ?? null,
+          crmRole: s.crmRole,
         };
       }),
 
@@ -805,6 +815,9 @@ export const appRouter = router({
         password: z.string().min(6).optional(),
         affiliateCode: z.string().min(3),
         commission: z.number().min(0).max(100).optional(),
+        crmRole: z.enum(["sale", "quan_ly", "ceo"]).optional(),
+        crmMinThreshold: z.number().optional(),
+        crmTargetThreshold: z.number().optional(),
       }))
       .mutation(async ({ input }) => {
         const { password, ...rest } = input;
@@ -823,6 +836,9 @@ export const appRouter = router({
         commission: z.number().min(0).max(100).optional(),
         isActive: z.boolean().optional(),
         avatarUrl: z.string().optional(),
+        crmRole: z.enum(["sale", "quan_ly", "ceo"]).optional(),
+        crmMinThreshold: z.number().optional(),
+        crmTargetThreshold: z.number().optional(),
       }))
       .mutation(async ({ input }) => {
         const { id, password, ...rest } = input;
@@ -1161,6 +1177,125 @@ export const appRouter = router({
       const result = await db.getBlogCategories();
       return result;
     }),
+  }),
+
+  // ─── CRM: Chăm sóc khách hàng cho Sale / Quản lý / CEO ────────────────────────
+  crm: router({
+    // Màn hình chính của sale: "Khách của tôi hôm nay"
+    myToday: publicProcedure
+      .input(z.object({ staffId: z.number() }))
+      .query(({ input }) => db.getCrmLeadsForStaff(input.staffId)),
+
+    // Tìm kiếm nhanh theo SĐT/tên — mặc định chỉ trong khách của chính mình
+    search: publicProcedure
+      .input(z.object({ query: z.string(), staffId: z.number().optional(), ownOnly: z.boolean().default(true) }))
+      .query(({ input }) => db.searchCrmLeads(input.query, input.ownOnly ? input.staffId : undefined)),
+
+    detail: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const result = await db.getCrmLeadDetail(input.id);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Không tìm thấy khách hàng" });
+        return result;
+      }),
+
+    create: publicProcedure
+      .input(z.object({
+        name: z.string().min(1),
+        phone: z.string().min(9).max(15),
+        source: z.enum(["ads", "personal_channel", "returning_customer"]),
+        assignedStaffId: z.number(),
+        initialNote: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const existing = await db.getCrmLeadByPhone(input.phone);
+        if (existing) throw new TRPCError({ code: "CONFLICT", message: "Số điện thoại này đã có trong hệ thống CRM" });
+        return db.createCrmLead(input);
+      }),
+
+    // Thao tác nhanh: ghi 1 tương tác + cập nhật trạng thái/hẹn follow-up
+    logInteraction: publicProcedure
+      .input(z.object({
+        leadId: z.number(),
+        staffId: z.number(),
+        type: z.enum(["nhan_tin", "goi_dien", "gap_truc_tiep"]),
+        content: z.string().optional(),
+        newStatus: z.enum(["moi", "dang_cham", "da_bao_gia", "chot", "khong_chot", "dai_han"]),
+        nextFollowUpAt: z.string().optional(),
+        orderValue: z.number().optional(),
+      }))
+      .mutation(({ input }) => db.logCrmInteraction({
+        ...input,
+        nextFollowUpAt: input.nextFollowUpAt ? new Date(input.nextFollowUpAt) : null,
+      })),
+
+    quickReplies: publicProcedure.query(() => db.getCrmQuickReplies()),
+
+    // ── Quản lý ──
+    managerList: publicProcedure
+      .input(z.object({
+        managerStaffId: z.number(),
+        staffId: z.number().optional(),
+        source: z.enum(["ads", "personal_channel", "returning_customer"]).optional(),
+        status: z.enum(["moi", "dang_cham", "da_bao_gia", "chot", "khong_chot", "dai_han"]).optional(),
+        search: z.string().optional(),
+      }))
+      .query(async ({ input }) => {
+        await assertCrmManager(input.managerStaffId);
+        const { managerStaffId, ...filters } = input;
+        return db.getAllCrmLeads(filters);
+      }),
+
+    stuckLeads: publicProcedure
+      .input(z.object({ managerStaffId: z.number() }))
+      .query(async ({ input }) => {
+        await assertCrmManager(input.managerStaffId);
+        return db.getStuckCrmLeads();
+      }),
+
+    reassign: publicProcedure
+      .input(z.object({ managerStaffId: z.number(), leadId: z.number(), newStaffId: z.number() }))
+      .mutation(async ({ input }) => {
+        await assertCrmManager(input.managerStaffId);
+        return db.reassignCrmLead(input.leadId, input.newStaffId, input.managerStaffId);
+      }),
+
+    teamStaff: publicProcedure
+      .input(z.object({ managerStaffId: z.number() }))
+      .query(async ({ input }) => {
+        await assertCrmManager(input.managerStaffId);
+        return db.getAllStaff();
+      }),
+
+    createQuickReply: publicProcedure
+      .input(z.object({ managerStaffId: z.number(), content: z.string().min(1) }))
+      .mutation(async ({ input }) => {
+        await assertCrmManager(input.managerStaffId);
+        return db.createCrmQuickReply(input.content);
+      }),
+
+    updateQuickReply: publicProcedure
+      .input(z.object({ managerStaffId: z.number(), id: z.number(), content: z.string().optional(), isActive: z.boolean().optional() }))
+      .mutation(async ({ input }) => {
+        await assertCrmManager(input.managerStaffId);
+        return db.updateCrmQuickReply(input.id, { content: input.content, isActive: input.isActive });
+      }),
+
+    deleteQuickReply: publicProcedure
+      .input(z.object({ managerStaffId: z.number(), id: z.number() }))
+      .mutation(async ({ input }) => {
+        await assertCrmManager(input.managerStaffId);
+        return db.deleteCrmQuickReply(input.id);
+      }),
+
+    // ── CEO ──
+    ceoDashboard: publicProcedure
+      .input(z.object({ staffId: z.number() }))
+      .query(async ({ input }) => {
+        const s = await db.getStaffById(input.staffId);
+        if (!s || !s.isActive || s.crmRole !== "ceo") throw new TRPCError({ code: "FORBIDDEN", message: "Chỉ CEO mới có quyền truy cập" });
+        return db.getCrmCeoDashboard();
+      }),
   }),
 });
 
